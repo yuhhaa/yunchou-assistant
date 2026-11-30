@@ -104,6 +104,9 @@
 .amap-toolbar button:disabled {
   opacity: 0.4;
 }
+.amap-workspace.is-picking .amap-host {
+  cursor: crosshair;
+}
 .amap-delivery-marker {
   background: transparent;
   color: var(--forest);
@@ -136,7 +139,6 @@
   stroke: currentColor;
   stroke-width: 1.7;
 }
-.amap-delivery-marker.warehouse .amap-marker-badge,
 .amap-delivery-marker.vehicle .amap-marker-badge {
   border-radius: 10px;
   background: var(--forest);
@@ -178,6 +180,145 @@
   border-radius: 50%;
   font-size: 12px;
 }
+.amap-location-marker {
+  --beacon-color: #1ed3e5;
+  --beacon-edge: #b6fbff;
+  --beacon-size: 30px;
+  --beacon-ring: 36px;
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: flex-end;
+  overflow: visible;
+}
+.amap-location-marker.warehouse {
+  --beacon-color: #ffad43;
+  --beacon-edge: #fff0af;
+  --beacon-size: 49px;
+  --beacon-ring: 56px;
+  width: 60px;
+  height: 60px;
+}
+.amap-location-marker.warehouse.main {
+  --beacon-size: 55px;
+  --beacon-ring: 68px;
+  height: 66px;
+}
+.amap-depot {
+  pointer-events: none;
+}
+.amap-location-marker.stop.completed {
+  --beacon-color: #85968f;
+  --beacon-edge: #f1f8f4;
+}
+.amap-location-marker.stop:is(.next, .changed) {
+  --beacon-color: #83d652;
+  --beacon-edge: #e9ffc5;
+}
+.amap-location-marker.stop.risk {
+  --beacon-color: #ff705d;
+  --beacon-edge: #ffdfd9;
+}
+.amap-location-beacon {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--beacon-color) 55%, transparent));
+}
+.amap-location-beacon::before,
+.amap-location-beacon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+}
+.amap-location-beacon::before {
+  width: var(--beacon-ring);
+  height: calc(var(--beacon-ring) * 0.42);
+  border: 1px dashed var(--beacon-color);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--beacon-color) 36%, transparent), transparent 72%);
+}
+.amap-location-beacon::after {
+  width: 9px;
+  height: 5px;
+  background: var(--beacon-edge);
+  box-shadow: 0 0 6px 2px var(--beacon-color);
+}
+.amap-beacon-prism {
+  position: absolute;
+  width: var(--beacon-size);
+  height: var(--beacon-size);
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+}
+.amap-beacon-facet,
+.amap-beacon-facet::after {
+  position: absolute;
+  inset: 0;
+}
+.amap-beacon-facet {
+  background: var(--beacon-edge);
+}
+.amap-beacon-facet::after {
+  content: "";
+  background: linear-gradient(145deg, var(--beacon-color), #173748);
+  opacity: 0.8;
+}
+.amap-beacon-facet.front {
+  clip-path: polygon(3% 22%, 58% 40%, 50% 100%);
+  background: linear-gradient(155deg, var(--beacon-edge), color-mix(in srgb, var(--beacon-color) 22%, transparent));
+}
+.amap-beacon-facet.front::after {
+  clip-path: polygon(9% 27%, 55% 42%, 50% 92%);
+}
+.amap-beacon-facet.side {
+  clip-path: polygon(58% 40%, 97% 17%, 50% 100%);
+  background: linear-gradient(150deg, var(--beacon-edge), color-mix(in srgb, var(--beacon-color) 48%, transparent));
+}
+.amap-beacon-facet.side::after {
+  clip-path: polygon(61% 42%, 90% 24%, 53% 90%);
+  opacity: 0.45;
+}
+.amap-beacon-facet.top {
+  clip-path: polygon(3% 22%, 44% 4%, 97% 17%, 58% 40%);
+}
+.amap-beacon-facet.top::after {
+  clip-path: polygon(11% 22%, 44% 8%, 89% 18%, 58% 36%);
+}
+.amap-location-marker:is(.selected, :focus-visible) .amap-location-beacon::before {
+  border: 2px solid var(--beacon-edge);
+  box-shadow: 0 0 0 1px var(--beacon-color), 0 0 9px var(--beacon-color);
+}
+.amap-location-marker .amap-marker-name {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  margin: 0;
+  pointer-events: none;
+}
+.amap-location-marker .amap-risk-tag {
+  right: -1px;
+  top: 1px;
+  display: grid;
+  place-items: center;
+}
+.amap-stop-sequence {
+  position: absolute;
+  left: 50%;
+  bottom: 23px;
+  transform: translateX(-50%);
+  min-width: 17px;
+  padding: 1px 2px;
+  border-radius: 4px;
+  color: #fff;
+  background: #153940;
+  font: 600 10px/1.1 "DM Mono", monospace;
+}
 .amap-delivery-info {
   min-width: 180px;
   max-width: 240px;
@@ -205,6 +346,16 @@
 }
 .amap-map-view.candidate .legend-current {
   background: #d86a21;
+}
+.amap-map-view .map-legend :is(.legend-warehouse, .legend-delivery-stop) {
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 26%, 50% 100%, 0 26%);
+  background: #00828e;
+}
+.amap-map-view .map-legend .legend-warehouse {
+  background: #b66213;
 }
 .amap-map-view .map-node-inspector {
   background: #fafbf3;

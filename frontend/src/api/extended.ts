@@ -47,6 +47,15 @@ export const geocode = (
     "/map/geocode?address=" + id(address) + (city ? "&city=" + id(city) : ""),
     signal,
   );
+export const getIncidentTimeline = (
+  incidentId: string,
+  signal?: AbortSignal,
+  api: ReadApi = read,
+) =>
+  api<Schema["IncidentTimelineOutput"]>(
+    "/incidents/" + id(incidentId) + "/timeline",
+    signal,
+  );
 export const getConversations = (
   offset = 0,
   signal?: AbortSignal,

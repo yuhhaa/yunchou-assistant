@@ -10,6 +10,7 @@ from app.outputs import (
     Envelope,
     GeocodeOutput,
     IncidentOutput,
+    IncidentTimelineOutput,
     IncidentWorkspaceOutput,
     JobOutput,
     MapNodeOutput,
@@ -134,6 +135,12 @@ def install_openapi(app):
                     operation["summary"] = "查看事件的分析与恢复候选"
                     operation["description"] = (
                         "浏览器登录专用；调度员从事件列表进入，司机限本人车辆。返回当前授权事件、分析与候选状态，重新核验过期和依赖版本，不包含他人的作业或CHAT。"
+                    )
+                elif suffix == "/incidents/{incident_id}/timeline" and method == "get":
+                    output = IncidentTimelineOutput
+                    operation["summary"] = "查看事件处置链路时间轴"
+                    operation["description"] = (
+                        "浏览器登录专用；调度员从事件或复盘入口进入，司机限本人车辆。按真实发生时间汇总上报、分析、候选、审批、司机确认等只读事件，不新增或推断任何状态。"
                     )
                 accepted = suffix in {
                     "/impact-analyses",

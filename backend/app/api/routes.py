@@ -429,6 +429,15 @@ def incident_workspace(request: Request, incident_id: str, actor: Actor = actor_
     )
 
 
+@router.get("/incidents/{incident_id}/timeline")
+def incident_timeline(request: Request, incident_id: str, actor: Actor = actor_dependency):
+    query_only(request, set())
+    return respond(
+        request,
+        request.app.state.business.read(actor, "incident_timeline", incident_id=incident_id),
+    )
+
+
 @router.get("/notifications")
 def notifications(request: Request, actor: Actor = actor_dependency):
     return respond(request, request.app.state.business.read(actor, "notifications"))

@@ -49,10 +49,19 @@ export function createComets(_sdk: AmapSDK, map: AmapInstance) {
   function trailPoints(c: Comet): { p: LngLat; k: number }[] {
     const from = c.offset - c.trail, to = c.offset;
     const out: { p: LngLat; k: number }[] = [{ p: at(c, from), k: 0 }];
+    // Binary-search into c.cum for the window's start instead of scanning the
+    // whole route: a real (non-scripted) fleet route can have far more points
+    // than the demo routes, and this runs per comet, every animation frame.
     const push = (lo: number, hi: number, shift: number) => {
-      for (let i = 0; i < c.cum.length; i++) {
+      let start = 0, end = c.cum.length;
+      while (start < end) {
+        const mid = (start + end) >> 1;
+        if (c.cum[mid]! + shift <= lo) start = mid + 1; else end = mid;
+      }
+      for (let i = start; i < c.cum.length; i++) {
         const d = c.cum[i]! + shift;
-        if (d > lo && d < hi) out.push({ p: c.path[i]!, k: (d - from) / c.trail });
+        if (d >= hi) break;
+        if (d > lo) out.push({ p: c.path[i]!, k: (d - from) / c.trail });
       }
     };
     if (from < 0) { push(from, 0, -c.total); push(0, to, 0); } else push(from, to, 0);

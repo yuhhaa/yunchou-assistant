@@ -76,6 +76,19 @@ def selected_vehicles(session, actor, vehicle_id):
     return [vehicle_access(session, actor, actor.vehicle_id)] if actor.vehicle_id else []
 
 
+def breakdown_incidents_by_vehicle(session, actor):
+    """Latest non-resolved VEHICLE_BREAKDOWN incident per vehicle, keyed by vehicle_id.
+    One query for the whole fleet; read-only projection for map display, never mutates incident state."""
+    latest: dict[str, m.Incident] = {}
+    for incident in rows(session, m.Incident, actor.tenant_id):
+        if incident.event_type != "VEHICLE_BREAKDOWN" or incident.status == "RESOLVED":
+            continue
+        current = latest.get(incident.vehicle_id)
+        if current is None or incident.reported_at > current.reported_at:
+            latest[incident.vehicle_id] = incident
+    return latest
+
+
 def map_data(session, actor, settings, vehicle_id=None):
     actor = fresh_actor(session, actor)
     vehicles = selected_vehicles(session, actor, vehicle_id)
@@ -91,6 +104,7 @@ def map_data(session, actor, settings, vehicle_id=None):
         for n in rows(session, m.Node, actor.tenant_id)
         if n.id in node_ids or n.node_type == "WAREHOUSE"
     ]
+    breakdowns = breakdown_incidents_by_vehicle(session, actor)
     graph = graph_for(session, actor)
     return {
         "provider": "AMAP",
@@ -110,9 +124,18 @@ def map_data(session, actor, settings, vehicle_id=None):
         "vehicles": [
             {
                 "vehicle_id": v.id,
+                "status": v.status,
                 "route_revision": v.route_revision,
                 "location_node_id": v.location_node_id,
                 "location_basis": "NODE",
+                **(
+                    {
+                        "breakdown_incident_id": incident.id,
+                        "breakdown_status": incident.status,
+                    }
+                    if (incident := breakdowns.get(v.id))
+                    else {}
+                ),
             }
             for v in sorted(vehicles, key=lambda v: v.id)
         ],

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, nextTick, watch } from "vue";
+import { ref, nextTick, watch, computed } from "vue";
+import PlanExplanation from "./PlanExplanation.vue";
+import ApprovalReview from "./ApprovalReview.vue";
 import {
   X,
   ArrowUp,
@@ -19,6 +21,18 @@ watch(historyOpen, (open) => {
 const ops = useOps(),
   message = ref(""),
   feed = ref<HTMLElement>();
+const explainedPlan = computed(() => {
+  if (ops.workspace?.incident.incident_id !== ops.chatResult?.incident_id)
+    return null;
+  const plans = ops.workspace?.plans || [];
+  return (
+    plans.find((p) => p.plan_id === ops.selectedPlanId) ||
+    plans.find((p) => p.status === "APPROVED_PENDING_ACK") ||
+    plans.find((p) => p.explanation?.recommended) ||
+    plans.find((p) => p.status === "PENDING_APPROVAL") ||
+    null
+  );
+});
 let returnFocus: HTMLElement | null = null;
 watch(
   () => ops.assistantOpen,
@@ -32,6 +46,15 @@ watch(
     } else if (returnFocus?.isConnected) returnFocus.focus();
   },
 );
+function openOnsiteReport() {
+  if (ops.busy || ops.chatHasPending) return;
+  ops.onsiteRequest = {
+    incidentId: ops.chatResult?.incident_id || ops.chatIncidentId || "",
+    orderNo: ops.chatOrderNo || "",
+    description: message.value.trim(),
+  };
+  ops.assistantOpen = false;
+}
 async function send() {
   const value = message.value.trim();
   if (!value || history.loading) return;
@@ -180,13 +203,23 @@ async function send() {
           <p>{{ ops.workspace.incident.description }}</p>
         </div>
         <h3>{{ ops.chatIncidentId ? "补充事件信息" : "描述配送异常" }}</h3>
-        <p>说明现场情况、预计延误或收货时间变化。信息不足时会继续补问。</p>
+        <p>
+          上报道路拥堵并补齐延误时间后，将自动分析并生成候选；信息不足时会补问。只想记录可说“只登记”。
+        </p>
         <div class="assistant-starters" aria-label="异常描述草稿">
           <span>填写草稿：</span
           ><button type="button" @click="message = '前方道路出现拥堵，'">
             道路拥堵</button
           ><button type="button" @click="message = '收货方希望调整收货时间，'">
             收货时间变化
+          </button>
+          <button
+            type="button"
+            @click="
+              message = '请自动处理当前配送异常，分析影响并生成恢复候选：'
+            "
+          >
+            自动处理并生成候选
           </button>
         </div>
       </div>
@@ -215,6 +248,29 @@ async function send() {
         </p>
         <small>模型配置状态不等于调用成功；请查看本轮任务结果。云端端到端仍需部署验收。</small>
       </details>
+      <section
+        v-if="ops.mode === 'api'"
+        class="onsite-guidance"
+        aria-label="现场位置与道路绕行"
+      >
+        <b>需要避开具体拥堵路段？</b>
+        <p>
+          只提供延误分钟数时，系统按配送快照分析并调整任务顺序；这不代表已定位车辆或避开了某条道路。
+        </p>
+        <p>
+          道路绕行还需确认车辆当前位置、道路名称、行驶方向和拥堵起终点。位置由您主动定位或地图选点，不会从聊天中推测。
+        </p>
+        <button
+          class="secondary full"
+          :disabled="ops.busy || ops.chatHasPending"
+          @click="openOnsiteReport"
+        >
+          打开现场位置与拥堵路段
+        </button>
+        <small
+          >仅打开表单，确认后才保存。已有事件会补充原事件；待确认或执行中的方案须先在工作台处理。</small
+        >
+      </section>
       <article
         v-for="(m, i) in ops.messages"
         :key="i"
@@ -225,7 +281,17 @@ async function send() {
         <p>{{ m.text }}</p>
       </article>
       <div v-if="ops.chatJob" class="job-progress">
-        <span class="status-dot" /> 异步作业 · {{ label(ops.chatJob.job_status)
+        <span class="status-dot" />
+        {{
+          !ops.polling
+            ? "本轮任务"
+            : ops.chatJob.job_type === "PLAN_GENERATION"
+              ? "正在生成候选方案"
+              : ops.chatJob.job_type === "IMPACT_ANALYSIS"
+                ? "正在分析配送影响"
+                : "正在理解与登记异常"
+        }}
+        · {{ label(ops.chatJob.job_status)
         }}<small>{{ ops.chatJob.job_id }}</small>
       </div>
       <button
@@ -250,6 +316,16 @@ async function send() {
         </p>
         <small>计算作业结束不代表已经批准、生效或完成配送。</small>
       </section>
+      <PlanExplanation
+        v-if="explainedPlan"
+        :plan="explainedPlan"
+        :invalid="ops.expired(explainedPlan)"
+      />
+      <ApprovalReview
+        v-if="explainedPlan"
+        :plan="explainedPlan"
+        :now="ops.realTime"
+      />
       <section
         v-if="ops.chatResult"
         class="chat-business-result"
@@ -431,3 +507,25 @@ async function send() {
     </form>
   </aside>
 </template>
+
+<style scoped>
+.onsite-guidance {
+  margin-block: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, var(--paper));
+  color: var(--ink);
+  line-height: 1.7;
+}
+.onsite-guidance p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.onsite-guidance small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+</style>

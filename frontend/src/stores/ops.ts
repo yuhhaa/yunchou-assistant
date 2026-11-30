@@ -63,6 +63,12 @@ export const useOps = defineStore("ops", () => {
     >([]);
   const chatHistoryIncomplete = ref(false),
     mapRouting = ref<Schema["MapRoutingOutput"] | null>(null);
+  // UI-only intent: never submits an incident or obtains GPS automatically.
+  const onsiteRequest = ref<{
+    incidentId: string;
+    orderNo: string;
+    description: string;
+  } | null>(null);
   const pending = ref<Pending | null>(null),
     pendingJob = ref(""),
     recoveryResult = ref(""),
@@ -130,7 +136,11 @@ export const useOps = defineStore("ops", () => {
   const expired = (p: Plan) =>
     p.status === "STALE" ||
     p.status === "SUPERSEDED" ||
-    (p.status === "PENDING_APPROVAL" && Date.parse(p.expires_at) <= now.value);
+    (["PENDING_APPROVAL", "APPROVED_PENDING_ACK"].includes(p.status) &&
+      Date.parse(p.expires_at) <= now.value) ||
+    (p.status === "APPROVED_PENDING_ACK" &&
+      !!p.approval_review?.reservation_expires_at &&
+      Date.parse(p.approval_review.reservation_expires_at) <= now.value);
   function persist() {
     if (mode.value === "api" && user.value)
       sessionStorage.setItem(
@@ -173,6 +183,7 @@ export const useOps = defineStore("ops", () => {
       return;
     if (activeScope === "chat") cancelPolling();
     chatHistoryIncomplete.value = false;
+    onsiteRequest.value = null;
     conversationId.value = undefined;
     chatResult.value = null;
     chatGeneration.value = null;
@@ -593,6 +604,10 @@ export const useOps = defineStore("ops", () => {
                 throw Error("地图路由结果类型不匹配");
               mapRouting.value = data.result as Schema["MapRoutingOutput"];
             } else throw Error("未知的任务结果类型，不能作为聊天结果处理。");
+            if (data.followup_job_id && !visited.has(data.followup_job_id)) {
+              addTask({ ...owner, jobId: data.followup_job_id });
+              queue.push(data.followup_job_id);
+            }
             finishTask(current);
             await refresh(controller.signal);
             done = true;
@@ -603,6 +618,28 @@ export const useOps = defineStore("ops", () => {
         if (!done) {
           notice.value = "后台任务仍未确认，已保留任务引用，可稍后恢复查询。";
           return;
+        }
+      }
+      const rootMessage = [...messages.value]
+        .reverse()
+        .find((m) => m.role === "user" && m.jobId);
+      if (
+        owner.scope === "chat" &&
+        owner.conversationId === conversationId.value &&
+        rootMessage?.jobId
+      ) {
+        const latest = await call<Job>(
+          "/jobs/" + id(rootMessage.jobId),
+          undefined,
+          undefined,
+          controller.signal,
+        );
+        if (latest.result_kind === "CHAT" && isRunResult(latest.result)) {
+          chatResult.value = latest.result;
+          const displayed = messages.value.find(
+            (m) => m.role === "assistant" && m.jobId === latest.job_id,
+          );
+          if (displayed) displayed.text = latest.result.reply;
         }
       }
       notice.value =
@@ -1014,6 +1051,7 @@ export const useOps = defineStore("ops", () => {
     mapRouting,
     demoScenario,
     cancelPolling,
+    onsiteRequest,
     setChatContext,
     newConversation,
     probeRuntime,

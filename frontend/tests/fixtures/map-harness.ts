@@ -16,6 +16,7 @@ const config = {
   configured: true,
 };
 const base = context.route_stops;
+const fleetOverview = new URLSearchParams(location.search).has("fleet");
 const geography: GeographicRouteData = {
   coordinateSystem: "GCJ02",
   dataKind: "DEMO",
@@ -110,12 +111,21 @@ createApp({
         visible.value
           ? h(MapView, {
               context,
+              dotsOnly: fleetOverview,
+              fleetLayers: fleetOverview
+                ? [{
+                    role: "current",
+                    geometryKind: "ROAD",
+                    vehicleId: "V01",
+                    coordinates: geography.routes[0]!.coordinates,
+                  }]
+                : undefined,
               stops: candidate.value ? target : base,
               baseline: base,
               vehicleId: "V01",
               selectedOrder: selected.value,
               "onUpdate:selectedOrder": (v: string) => (selected.value = v),
-              geography: {
+              geography: fleetOverview ? undefined : {
                 ...geography,
                 observedAt: refresh.value
                   ? new Date().toISOString()

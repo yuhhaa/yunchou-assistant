@@ -1,5 +1,11 @@
 .venv
 .env
+.env.*
+.local-runtime
+*.sqlite*
+*.log
+*.pem
+*.key
 .test-tmp
 .artifacts
 __pycache__

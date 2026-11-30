@@ -80,9 +80,11 @@ services:
       start_period: 10s
   worker-compute:
     <<: *app
+    stop_grace_period: 90s
     command: ["celery", "-A", "app.worker:celery", "worker", "-Q", "compute", "--concurrency=1", "--loglevel=INFO", "--hostname=compute@%h"]
   worker-chat:
     <<: *app
+    stop_grace_period: 90s
     command: ["celery", "-A", "app.worker:celery", "worker", "-Q", "chat", "--concurrency=1", "--loglevel=INFO", "--hostname=chat@%h"]
   maintenance:
     <<: *app

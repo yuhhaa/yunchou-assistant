@@ -133,9 +133,7 @@ html[data-map-theme] .amap-neo .amap-data-notice {
 html[data-map-theme] .amap-neo .amap-data-notice b { color: var(--ink); }
 html[data-map-theme] .amap-info-content { background: var(--surface) !important; color: var(--ink) !important; }
 html[data-map-theme] .amap-marker-name { background: var(--surface); color: var(--ink); border-color: var(--line); }
-html[data-map-theme] .amap-delivery-marker.stop .amap-marker-badge { color: #293c47; }
-html[data-map-theme] .amap-delivery-marker.stop:is(.next, .changed, .selected) .amap-marker-badge { color: var(--accent-ink); }
-html[data-map-theme] .amap-delivery-marker:is(.vehicle, .warehouse) .amap-marker-badge {
+html[data-map-theme] .amap-delivery-marker.vehicle .amap-marker-badge {
   background: var(--forest); color: var(--on-primary);
 }
 html[data-map-theme] .map-controls .icon-button { background: var(--surface); color: var(--ink); }

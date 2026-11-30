@@ -28,6 +28,10 @@ test("官方 Loader 单次加载，地图更新不重建，选择/候选/销毁�
     "true",
   );
   expect(scripts).toBe(1);
+  await expect(map.locator(".warehouse > .amap-location-beacon")).toBeVisible();
+  const riskMarker = map.getByRole("button", { name: /选择配送点 O002/ });
+  await expect(riskMarker.locator(".amap-location-beacon")).toBeVisible();
+  await expect(riskMarker.locator(".amap-risk-tag")).toHaveText("!");
   const fits = await page.evaluate(() => (window as any).__amapTest.fit);
   await page.getByRole("button", { name: "刷新相同路线" }).click();
   await page.waitForTimeout(60);
@@ -83,6 +87,34 @@ test("官方 Loader 单次加载，地图更新不重建，选择/候选/销毁�
   );
   expect(Object.keys(security)).toEqual(["serviceHost"]);
   expect(security.serviceHost).toContain("/_AMapService");
+});
+
+test("总览使用原始道路几何播放车流，减少动态效果时保留路线", async ({ page }) => {
+  let snapRequests = 0;
+  await page.route("**/_AMapRoad/driving?**", (r) => {
+    snapRequests++;
+    return r.abort();
+  });
+  await page.route("**/_AMapService/_status", (r) =>
+    r.fulfill({ json: { configured: true } }),
+  );
+  await page.route("https://webapi.amap.com/maps?**", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: readFileSync("tests/fixtures/amap-sdk-stub.js", "utf8"),
+    }),
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/tests/fixtures/map-harness.html?fleet");
+  await expect(page.locator(".amap-comet-canvas")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator(".amap-workspace")).toHaveAttribute("data-sdk-ready", "true");
+  await expect(page.locator(".amap-comet-canvas")).toHaveCount(0);
+  const road = await page.evaluate(() => (window as any).__amapTest.lines.at(-1));
+  expect(road.path).toEqual([[120, 30], [120.01, 30.01]]);
+  expect(road.strokeOpacity).toBeGreaterThan(0);
+  expect(snapRequests).toBe(0);
 });
 
 test("安全代理未就绪不请求 SDK，服务失败可重试且列表可用", async ({ page }) => {

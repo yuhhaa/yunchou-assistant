@@ -31,6 +31,7 @@ export interface AmapInstance {
   add?(layer: unknown): void;
   getCenter?(): unknown;
   setZoom?(zoom: number, immediately?: boolean, duration?: number): void;
+  containerToLngLat?(pixel: unknown): AmapClick["lnglat"];
 }
 export interface AmapInfoWindow {
   open(map: AmapInstance, position: LngLat): void;

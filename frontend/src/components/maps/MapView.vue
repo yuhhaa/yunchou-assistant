@@ -21,6 +21,7 @@ import {
 import type { Context, Schema } from "../../api/types";
 import { label, time } from "../../lib/format";
 import { adaptMapData } from "../../services/maps/mapDataAdapter";
+import type { DeliveryLayer, DeliveryMarker, MapModel } from "../../services/maps/mapDataAdapter";
 import { adaptWuhanMap } from "../../services/maps/wuhanAdapter";
 import type { LngLat } from "../../services/maps/amapSdk";
 
@@ -44,6 +45,13 @@ const props = withDefaults(
     selectedOrder?: string;
     riskOrders?: string[];
     incidentVehicleIds?: string[];
+    incidentVehicleTypes?: Record<string, string>;
+    fleetLayers?: MapModel["layers"];
+    simulatedScenery?: boolean;
+    simulationMarkers?: DeliveryMarker[];
+    simulationLayers?: DeliveryLayer[];
+    simulationFitKey?: number;
+    picking?: boolean;
     changes?: Schema["Change"][];
     candidate?: boolean;
     planId?: string | null;
@@ -77,6 +85,8 @@ const emit = defineEmits<{
   select: [string];
   "select-node": [{ nodeId: string; vehicleId?: string }];
   refresh: [];
+  pick: [LngLat];
+  "select-simulation": [string];
 }>();
 const root = ref<HTMLElement>();
 const amap = ref<{ fit: () => void }>();
@@ -111,6 +121,17 @@ const mapModel = computed(() => {
         demoAllowed: props.dataMode === "demo",
       });
   const reported = props.reportedPosition;
+  // Real fleet route geometry (city overview, real business mode). Additive:
+  // the demo/geography adapters never populate layers for this view, so this
+  // never overwrites a route drawn by either of them.
+  if (props.fleetLayers?.length) model.layers = [...model.layers, ...props.fleetLayers];
+  if (props.simulationMarkers?.length) model.markers = [...model.markers, ...props.simulationMarkers];
+  if (props.simulationLayers?.length) {
+    const preview = props.simulationLayers.some((layer) => layer.role === "candidate");
+    model.layers = preview ? props.simulationLayers : [...model.layers, ...props.simulationLayers];
+  }
+  if (props.simulationFitKey !== undefined)
+    model.fitKey = [model.fitKey, props.simulationFitKey].join(":");
   if (reported) {
     model.markers = [
       ...model.markers.filter(
@@ -311,9 +332,14 @@ watch(
           :next-order="nextOrder"
           :retry="retry"
           :dots-only="dotsOnly"
+          :simulated-scenery="simulatedScenery"
+          :picking="picking"
           :incident-vehicle-ids="incidentVehicleIds"
+          :incident-vehicle-types="incidentVehicleTypes"
           @select="select"
           @select-node="emit('select-node', $event)"
+          @pick="emit('pick', $event)"
+          @select-simulation="emit('select-simulation', $event)"
           @ready="ready"
           @failure="failure"
           @retry="reload"
@@ -372,6 +398,8 @@ watch(
         <div class="map-legend">
           <span><i class="legend-current" />所选路线</span
           ><span v-if="candidate"><i class="legend-baseline" />原计划</span
+          ><span><i class="legend-warehouse" />仓库</span
+          ><span><i class="legend-delivery-stop" />配送点</span
           ><span><i class="legend-risk" />异常任务</span
           ><span><i class="legend-next" />下一站 / 变更</span>
         </div>

@@ -351,6 +351,11 @@ def run_job(job_id, *, session_factory, settings=None, worker_id=None):
                     result["plans"] = [plan_data(p) for p in published]
         job.status, job.result, job.error = "SUCCEEDED", result, None
         job.completed_at, job.lease_owner, job.lease_expires_at = m.utcnow(), None, None
+        if kind == "IMPACT_ANALYSIS":
+            from app.services.continuation import after_analysis
+
+            session.flush()
+            after_analysis(session, job, settings)
         session.add(
             m.AuditEvent(
                 tenant_id=job.tenant_id,

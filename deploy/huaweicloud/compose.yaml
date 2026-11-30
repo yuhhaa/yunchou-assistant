@@ -33,6 +33,29 @@ x-app: &app
       condition: service_completed_successfully
 
 services:
+  web:
+    image: ${FRONTEND_IMAGE:-ict-track1-web:local}
+    build:
+      context: ../../frontend
+      args:
+        VITE_AMAP_JS_KEY: ${VITE_AMAP_JS_KEY:-}
+    restart: unless-stopped
+    ports:
+      - "${WEB_HOST:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set the actual HTTPS public origin}
+      API_UPSTREAM: http://api:8000
+      AMAP_SECURITY_JSCODE: ${AMAP_SECURITY_JSCODE:-}
+      AMAP_WEB_SERVICE_KEY: ${AMAP_WEB_SERVICE_KEY:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 6s
+      retries: 5
+    stop_grace_period: 15s
   migrate:
     <<: *app
     restart: "no"

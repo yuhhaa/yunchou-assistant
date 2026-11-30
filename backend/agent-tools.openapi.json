@@ -983,6 +983,98 @@
         "title": "AnalysisOutput",
         "type": "object"
       },
+      "ApprovalReview": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "NOT_RECORDED",
+              "REQUIRES_MANUAL",
+              "AUTO_APPROVED",
+              "MANUAL_APPROVED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "next_actor": {
+            "enum": [
+              "NONE",
+              "DISPATCHER",
+              "DRIVER",
+              "RECOMPUTE"
+            ],
+            "title": "Next Actor",
+            "type": "string"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "reservation_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Expires At"
+          },
+          "required_driver_count": {
+            "title": "Required Driver Count",
+            "type": "integer"
+          },
+          "accepted_driver_count": {
+            "title": "Accepted Driver Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision",
+          "policy",
+          "reviewed_at",
+          "reasons",
+          "next_actor",
+          "next_step",
+          "reservation_expires_at",
+          "required_driver_count",
+          "accepted_driver_count"
+        ],
+        "title": "ApprovalReview",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -2394,6 +2486,99 @@
         "title": "OrderOutput",
         "type": "object"
       },
+      "PlanExplanation": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison_available": {
+            "title": "Comparison Available",
+            "type": "boolean"
+          },
+          "recommended": {
+            "title": "Recommended",
+            "type": "boolean"
+          },
+          "baseline_late_order_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Late Order Count"
+          },
+          "baseline_total_delay_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Total Delay Minutes"
+          },
+          "late_orders_reduced": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Orders Reduced"
+          },
+          "delay_minutes_reduced": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Minutes Reduced"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "recommendation_reason": {
+            "title": "Recommendation Reason",
+            "type": "string"
+          },
+          "tradeoffs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tradeoffs",
+            "type": "array"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparison_available",
+          "recommended",
+          "baseline_late_order_count",
+          "baseline_total_delay_minutes",
+          "late_orders_reduced",
+          "delay_minutes_reduced",
+          "summary",
+          "recommendation_reason",
+          "tradeoffs",
+          "evidence_refs"
+        ],
+        "title": "PlanExplanation",
+        "type": "object"
+      },
       "PlanGenerationInput": {
         "properties": {
           "incident_id": {
@@ -2436,6 +2621,28 @@
       "PlanOutput": {
         "additionalProperties": false,
         "properties": {
+          "approval_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalReview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "approval_mode": {
             "anyOf": [
               {

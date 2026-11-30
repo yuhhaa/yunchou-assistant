@@ -8,10 +8,12 @@ import httpx
 from sqlalchemy import select
 
 from app import models as m
+from app.clarification import conversation_hint, is_read_only_query
 from app.errors import DomainError
 from app.platform import DeepSeekPlatform, LocalSimulator, RunInput, RunResult, result
 from app.schemas import ImpactInput, IncidentInput, PlanGenerationInput, StatusInput, TaskTokenInput
 from app.security import create_task_token
+from app.services import continuation
 from app.services.common import (
     SCOPES,
     Actor,
@@ -88,6 +90,14 @@ def submit(session, actor, body, settings, operation_id, *, request_id=None):
         for field in ("selected_order_no", "incident_id", "vehicle_id")
     ):
         selection["_history_scope"] = m.new_id()
+        selection.pop("_auto_recovery_cancelled", None)
+    if not is_read_only_query(body.message):
+        if continuation.CANCEL.search(body.message):
+            selection["_auto_recovery_cancelled"] = True
+        elif continuation.REQUEST.search(body.message) and not continuation.requested_stage(
+            body.message
+        ):
+            selection.pop("_auto_recovery_cancelled", None)
     if not conversation:
         conversation = m.Conversation(
             id=m.new_id(), tenant_id=actor.tenant_id, user_id=actor.user_id, context=selection
@@ -175,6 +185,13 @@ class ToolGateway:
         request_id = request_id or m.new_id()
         if name not in SCOPES:
             fail("FORBIDDEN", status=403)
+        if name not in {"get_delivery_context", "get_operation_status"}:
+            with self.factory() as authorization_session:
+                authorization_turn = authorization_session.get(m.ChatTurn, self.turn_id)
+                authorization_job = authorization_session.get(m.Job, authorization_turn.job_id)
+                allowed = authorization_job.input.get("allowed_actions")
+                if allowed is not None and name not in allowed:
+                    fail("FORBIDDEN", "本轮请求未授权此业务操作", 403, next_action="ASK_USER")
         schema = {
             "upsert_incident": IncidentInput,
             "analyze_impact": ImpactInput,
@@ -301,7 +318,7 @@ def tool_gateway(app, actor):
         return ToolGateway(actor, turn.id, app.state.session_factory, app.state.settings)
 
 
-def reconcile(raw, actor, session_factory, *, existing_session=None):
+def reconcile(raw, actor, session_factory, *, existing_session=None, clarification=None):
     """Every referenced ID and state is checked; reply is rendered from DB facts."""
     raw = RunResult.model_validate(raw)
     output = raw.model_copy(deep=True)
@@ -347,6 +364,15 @@ def reconcile(raw, actor, session_factory, *, existing_session=None):
             if incident and incident.current_calculation_job_id
             else jobs
         )
+        for item in state_jobs:
+            if item["job_type"] == "PLAN_GENERATION" and item["job_status"] == "SUCCEEDED":
+                for candidate in (item.get("result") or {}).get("plans", []):
+                    if candidate["plan_id"] not in output.plan_ids:
+                        checked_plan = status(session, actor, "PLAN", candidate["plan_id"])[
+                            "result"
+                        ]
+                        plans.append(checked_plan)
+                        output.plan_ids.append(candidate["plan_id"])
         # Evidence references are reconstructed, never taken from model text.
         output.evidence_refs = [f"{incident.id}:v{incident.version}"] if incident else []
         output.evidence_refs += [f"{p['plan_id']}:v{p['plan_version']}" for p in plans]
@@ -406,6 +432,14 @@ def reconcile(raw, actor, session_factory, *, existing_session=None):
             "DONE": "数据库确认相关配送回执完成且事件已关闭。",
         }
         output.reply = messages[state]
+        if state == "NEEDS_INFO" and incident:
+            output.reply = {
+                "ANALYZE_IMPACT": "异常已登记，等待影响分析。",
+                "GENERATE_PLANS": "影响分析已完成，等待生成恢复候选。",
+                "VERIFY_WINDOW": "请由调度员核实新的收货时间窗口，再继续处理。",
+            }.get(action, output.reply)
+        if not incident and not jobs and not plans and action == "ASK_USER" and clarification:
+            output.reply = clarification["reply"]
     return output
 
 
@@ -558,6 +592,23 @@ def run_chat(job_id, *, session_factory, settings, worker_id=None, platform=None
                 },
             },
         )
+        hint = conversation_hint(run_input.input_text, run_input.history)
+        job.input = {
+            **job.input,
+            "clarification": hint,
+            "auto_recovery": continuation.authorized(run_input.input_text, run_input.history),
+            "allowed_actions": continuation.allowed_actions(run_input.input_text, hint),
+        }
+        run_input.business_context["auto_recovery_requested"] = job.input["auto_recovery"]
+        run_input.business_context["allowed_actions"] = job.input["allowed_actions"]
+        if (
+            selection.get("_auto_recovery_cancelled")
+            and job.input["allowed_actions"]
+            and not continuation.requested_stage(run_input.input_text)
+        ):
+            job.input = {**job.input, "allowed_actions": ["upsert_incident"]}
+            run_input.business_context["allowed_actions"] = ["upsert_incident"]
+        run_input.business_context["clarification"] = hint
     gateway = ToolGateway(actor, turn_id, session_factory, settings, owner, fence)
     failure = None
     try:
@@ -621,7 +672,13 @@ def run_chat(job_id, *, session_factory, settings, worker_id=None, platform=None
             return {"job_id": job.id, "job_status": "RUNNING"}  # scanner owns recovery
         if checked and not failure:
             try:
-                checked = reconcile(checked, actor, session_factory, existing_session=session)
+                checked = reconcile(
+                    checked,
+                    actor,
+                    session_factory,
+                    existing_session=session,
+                    clarification=job.input.get("clarification"),
+                )
                 if settings.agent_mode == "local":
                     checked.reply = "SIMULATION 本地规则模拟器：" + checked.reply
             except DomainError:
@@ -641,6 +698,14 @@ def run_chat(job_id, *, session_factory, settings, worker_id=None, platform=None
             conversation.context = {**conversation.context, "incident_id": checked.incident_id}
         if conversation.active_turn_id == turn_id:
             conversation.active_turn_id = None
+        if checked and checked.incident_id and not failure:
+            followup = continuation.advance(session, job, settings)
+            if followup:
+                checked.job_ids = list(dict.fromkeys([*checked.job_ids, followup]))
+                checked = reconcile(checked, actor, session_factory, existing_session=session)
+                if settings.agent_mode == "local":
+                    checked.reply = "SIMULATION 本地规则模拟器：" + checked.reply
+                job.result = turn.result = checked.model_dump(mode="json")
         job.lease_owner, job.lease_expires_at = None, None
         audit(
             session,

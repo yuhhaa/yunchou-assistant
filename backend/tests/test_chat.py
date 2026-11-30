@@ -651,7 +651,12 @@ def test_platform_timeout_reconciles_existing_write_without_repeating_report(flo
     assert result["job_status"] == "SUCCEEDED"
     assert result["result"]["incident_id"]
     assert result["result"]["business_state"] != "DONE"
-    assert result["result"]["next_action"] == "ANALYZE_IMPACT"
+    assert result["result"]["next_action"] == "POLL"
+    with flow.factory() as session:
+        assert (
+            len(session.scalars(select(m.Job).where(m.Job.job_type == "IMPACT_ANALYSIS")).all())
+            == 1
+        )
     with flow.factory() as session:
         assert session.scalar(select(func.count()).select_from(m.Incident)) == 1
 

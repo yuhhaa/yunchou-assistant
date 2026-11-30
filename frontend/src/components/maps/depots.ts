@@ -1,4 +1,5 @@
 import type { LngLat } from "../../services/maps/amapSdk";
+import { locationBeacon } from "./mapMarkers";
 // Simulated warehouses for the city overview only. Not business data.
 export type Depot = { id: string; name: string; coordinates: LngLat; main?: boolean };
 export const simulatedDepots: Depot[] = [
@@ -10,13 +11,13 @@ export const simulatedDepots: Depot[] = [
   { id: "D5", name: "青山分拨仓", coordinates: [114.392, 30.638] },
 ];
 export function depotContent(d: Depot) {
-  return `<div class="amap-depot${d.main ? " main" : ""}">
-    <span class="depot-ring"></span><span class="depot-ring r2"></span>
-    <span class="depot-beam"></span>
-    <span class="depot-prism"><i></i><i></i></span>
-    <span class="depot-core"></span>
-    <b class="depot-label">${d.name}</b>
-  </div>`;
+  const marker = document.createElement("div");
+  marker.className = "amap-location-marker warehouse amap-depot" + (d.main ? " main" : "");
+  const name = document.createElement("span");
+  name.className = "amap-marker-name";
+  name.textContent = d.name;
+  marker.append(locationBeacon(), name);
+  return marker;
 }
 
 // Simulated delivery loops: each depot -> a few customer stops -> back to depot.

@@ -616,9 +616,14 @@ small { font-size: 12px; }
   0% { box-shadow: 0 0 0 0 #ff4d4fb3, 0 0 12px #ff4d4f; }
   100% { box-shadow: 0 0 0 16px #ff4d4f00, 0 0 12px #ff4d4f; }
 }
+.amap-truck.breakdown.alert { animation: yc-breakdown 2s ease-in-out infinite; }
+@keyframes yc-breakdown {
+  0%, 100% { box-shadow: 0 0 0 0 #f59e0bb3, 0 0 12px #f59e0b; }
+  50% { box-shadow: 0 0 0 10px #f59e0b00, 0 0 18px #f59e0b; }
+}
 
-/* Overview: dots only — hide stop markers/labels, keep moving vehicles */
-.overview-live-map.simulated-traffic .amap-marker:not(:has(.amap-truck, .amap-depot)) { display: none !important; }
+.overview-live-map.simulated-traffic .amap-marker:has(.amap-delivery-marker.vehicle) { display: none !important; }
+.overview-live-map .amap-location-marker.stop:not(:hover, :focus-visible, .selected, .next, .risk, .changed) .amap-marker-name { display: none; }
 .amap-truck.trail { width: 10px; height: 10px; border-width: 1.5px;
   box-shadow: 0 0 8px var(--c), 0 0 18px var(--c), -6px 0 14px color-mix(in srgb, var(--c) 45%, transparent); }
 
@@ -662,55 +667,41 @@ small { font-size: 12px; }
 .overview-main .city-stage:has(.amap-neo:not(.is-light)) .stage-intro h1 { color: #f3f6f0; }
 .overview-main .city-stage:has(.amap-neo:not(.is-light)) :is(.stage-intro p, .stage-topline, .city-bottom) { color: #c9d6cc; }
 
-/* ---- Simulated warehouses: holographic prism + ground rings ---- */
-.amap-depot { --d: #5ee7ff; position: relative; width: 120px; height: 120px; pointer-events: none; }
-.amap-depot.main { --d: #f5c451; }
-.amap-depot .depot-core {
-  position: absolute; left: 50%; bottom: 0; width: 14px; height: 7px; margin-left: -7px; border-radius: 50%;
-  background: #fff; box-shadow: 0 0 6px 2px var(--d), 0 0 18px 6px color-mix(in srgb, var(--d) 60%, transparent);
+/* ---- Fleet board: whole-fleet read-only summary, no solver involvement ---- */
+.fleet-board { margin-block: 14px; padding: 18px 20px; }
+.fleet-board-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.fleet-board-head b { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.fleet-board-rows { display: flex; flex-direction: column; gap: 6px; }
+.fleet-board-row {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  width: 100%; padding: 10px 14px; border-radius: 10px;
+  background: var(--paper-2); color: var(--ink); text-align: left;
+  border: 1px solid transparent; transition: border-color 0.2s ease, transform 0.2s ease;
 }
-.amap-depot .depot-ring {
-  position: absolute; left: 50%; bottom: -26px; width: 110px; height: 52px; margin-left: -55px; border-radius: 50%;
-  border: 2px dashed color-mix(in srgb, var(--d) 85%, transparent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--d) 35%, transparent) inset;
-  animation: depot-spin 14s linear infinite;
+.fleet-board-row:hover { border-color: var(--line); transform: translateX(2px); }
+.fleet-board-row.alert { background: var(--danger-bg); color: var(--danger); }
+.fleet-board-row.breakdown { background: color-mix(in srgb, #f59e0b 16%, var(--paper-2)); color: #92591a; }
+.fleet-board-row.urgent:not(.alert) { background: var(--warning-bg); color: var(--warning); }
+.fleet-board-row.spare { outline: 1.5px dashed var(--success); outline-offset: -1px; }
+.fleet-board-row.urgent:not(.alert) { animation: yc-urgent-pulse 2.4s ease-in-out infinite; }
+@keyframes yc-urgent-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warning) 35%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--warning) 0%, transparent); }
 }
-.amap-depot .depot-ring.r2 {
-  width: 54px; height: 26px; margin-left: -27px; bottom: -13px; border: 0;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--d) 45%, transparent), transparent 70%);
-  animation: depot-pulse 2.4s ease-out infinite;
+.fleet-board-row.spare { animation: yc-spare-breathe 3.2s ease-in-out infinite; }
+@keyframes yc-spare-breathe { 0%, 100% { outline-color: color-mix(in srgb, var(--success) 60%, transparent); } 50% { outline-color: var(--success); } }
+@media (prefers-reduced-motion: reduce) {
+  .fleet-board-row.urgent, .fleet-board-row.spare { animation: none !important; }
 }
-.amap-depot .depot-beam {
-  position: absolute; left: 50%; bottom: 3px; width: 2px; height: 46px; margin-left: -1px;
-  background: linear-gradient(to top, var(--d), transparent);
+.fleet-board-vehicle { font-size: 13px; font-weight: 600; min-width: 48px; }
+.fleet-board-status { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
+.fleet-board-pending, .fleet-board-deadline, .fleet-board-spare {
+  display: flex; align-items: center; gap: 4px; font-size: 12px; color: inherit; opacity: 0.85;
 }
-.amap-depot .depot-prism {
-  position: absolute; left: 50%; bottom: 40px; width: 34px; height: 46px; margin-left: -17px;
-  animation: depot-float 3.2s ease-in-out infinite;
-}
-.amap-depot .depot-prism i {
-  position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 50% 100%);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--d) 55%, transparent), color-mix(in srgb, var(--d) 12%, transparent));
-  border-top: 2px solid var(--d);
-}
-.amap-depot .depot-prism i + i {
-  clip-path: polygon(50% 0, 100% 0, 50% 100%);
-  background: linear-gradient(to bottom, #ffffff66, transparent);
-}
-.amap-depot .depot-prism::before {
-  content: ""; position: absolute; left: -3px; right: -3px; top: -6px; height: 10px; border-radius: 50%;
-  border: 1.5px solid var(--d); background: color-mix(in srgb, var(--d) 25%, transparent);
-  box-shadow: 0 0 10px var(--d);
-}
-.amap-depot .depot-label {
-  position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); white-space: nowrap;
-  font: 600 12px/1 Manrope, "Microsoft YaHei", sans-serif; letter-spacing: 0.04em; color: #fff;
-  padding: 5px 10px; border-radius: 99px;
-  background: #0d1f2cb3; border: 1px solid color-mix(in srgb, var(--d) 50%, transparent);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--d) 30%, transparent);
-}
-.amap-depot.main .depot-label { font-size: 13px; }
-@keyframes depot-spin { to { transform: rotate(360deg); } }
-@keyframes depot-pulse { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
-@keyframes depot-float { 50% { transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .amap-depot * { animation: none !important; } }
+.fleet-board-note { display: block; margin-top: 12px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+
+/* ---- Driver history: resolved outcome + expandable timeline per incident ---- */
+.driver-history-row { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
+.driver-history-row:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.driver-history-time { display: block; margin-top: 2px; color: var(--muted); }
+.driver-history-toggle { font-size: 12px; margin-top: 4px; }

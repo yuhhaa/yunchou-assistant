@@ -3862,6 +3862,171 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/timeline": {
+      "get": {
+        "summary": "查看事件处置链路时间轴",
+        "operationId": "incident_timeline_api_v1_incidents__incident_id__timeline_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Request-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Contract-Version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1.0"
+              ],
+              "default": "1.0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功，data包含结构化业务结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[IncidentTimelineOutput]"
+                }
+              }
+            }
+          }
+        },
+        "description": "浏览器登录专用；调度员从事件或复盘入口进入，司机限本人车辆。按真实发生时间汇总上报、分析、候选、审批、司机确认等只读事件，不新增或推断任何状态。",
+        "security": [
+          {
+            "BrowserLogin": []
+          }
+        ]
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "summary": "Notifications",
@@ -8478,6 +8643,98 @@
         "title": "AnalysisOutput",
         "type": "object"
       },
+      "ApprovalReview": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "NOT_RECORDED",
+              "REQUIRES_MANUAL",
+              "AUTO_APPROVED",
+              "MANUAL_APPROVED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "next_actor": {
+            "enum": [
+              "NONE",
+              "DISPATCHER",
+              "DRIVER",
+              "RECOMPUTE"
+            ],
+            "title": "Next Actor",
+            "type": "string"
+          },
+          "next_step": {
+            "title": "Next Step",
+            "type": "string"
+          },
+          "reservation_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Expires At"
+          },
+          "required_driver_count": {
+            "title": "Required Driver Count",
+            "type": "integer"
+          },
+          "accepted_driver_count": {
+            "title": "Accepted Driver Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision",
+          "policy",
+          "reviewed_at",
+          "reasons",
+          "next_actor",
+          "next_step",
+          "reservation_expires_at",
+          "required_driver_count",
+          "accepted_driver_count"
+        ],
+        "title": "ApprovalReview",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -8850,9 +9107,124 @@
         "title": "OrderImpact",
         "type": "object"
       },
+      "PlanExplanation": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison_available": {
+            "title": "Comparison Available",
+            "type": "boolean"
+          },
+          "recommended": {
+            "title": "Recommended",
+            "type": "boolean"
+          },
+          "baseline_late_order_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Late Order Count"
+          },
+          "baseline_total_delay_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Total Delay Minutes"
+          },
+          "late_orders_reduced": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Orders Reduced"
+          },
+          "delay_minutes_reduced": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay Minutes Reduced"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "recommendation_reason": {
+            "title": "Recommendation Reason",
+            "type": "string"
+          },
+          "tradeoffs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tradeoffs",
+            "type": "array"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Refs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparison_available",
+          "recommended",
+          "baseline_late_order_count",
+          "baseline_total_delay_minutes",
+          "late_orders_reduced",
+          "delay_minutes_reduced",
+          "summary",
+          "recommendation_reason",
+          "tradeoffs",
+          "evidence_refs"
+        ],
+        "title": "PlanExplanation",
+        "type": "object"
+      },
       "PlanOutput": {
         "additionalProperties": false,
         "properties": {
+          "approval_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalReview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "approval_mode": {
             "anyOf": [
               {
@@ -9732,6 +10104,19 @@
             ],
             "title": "Poll After Seconds",
             "type": "integer"
+          },
+          "followup_job_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Followup Job Id"
           }
         },
         "required": [
@@ -10275,6 +10660,144 @@
         "title": "Envelope[IncidentWorkspaceOutput]",
         "type": "object"
       },
+      "IncidentTimelineOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "incident_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "incident_id",
+          "events"
+        ],
+        "title": "IncidentTimelineOutput",
+        "type": "object"
+      },
+      "TimelineEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurred At"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "entity_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Detail",
+            "type": "object"
+          }
+        },
+        "required": [
+          "step",
+          "label",
+          "occurred_at",
+          "entity_type",
+          "entity_id",
+          "detail"
+        ],
+        "title": "TimelineEvent",
+        "type": "object"
+      },
+      "Envelope[IncidentTimelineOutput]": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IncidentTimelineOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "error",
+          "request_id",
+          "operation_id",
+          "meta"
+        ],
+        "title": "Envelope[IncidentTimelineOutput]",
+        "type": "object"
+      },
       "MapNodeOutput": {
         "additionalProperties": false,
         "properties": {
@@ -10477,6 +11000,23 @@
             "title": "Vehicle Id",
             "type": "string"
           },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "AVAILABLE",
+                  "ON_TASK",
+                  "UNAVAILABLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
           "route_revision": {
             "title": "Route Revision",
             "type": "integer"
@@ -10490,6 +11030,31 @@
             "const": "NODE",
             "title": "Location Basis",
             "type": "string"
+          },
+          "breakdown_incident_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Breakdown Incident Id"
+          },
+          "breakdown_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Breakdown Status"
           }
         },
         "required": [

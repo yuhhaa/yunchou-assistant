@@ -255,6 +255,54 @@ async function send(page: Page, value: string) {
   await page.getByLabel("发送给智能助手").fill(value);
   await page.getByRole("button", { name: "发送消息" }).click();
 }
+
+test("现场上报入口沿用所选订单，仅打开表单且不请求定位或写入", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__onsiteGpsCalls = 0;
+    Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
+      value: () => { (window as any).__onsiteGpsCalls++; },
+    });
+  });
+  const state = await setup(page);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/v1/incidents")) writes.push(request.url());
+  });
+  await page.getByRole("combobox", { name: "关联订单", exact: true }).selectOption("O001");
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox", { name: "关联订单", exact: true })).toHaveValue("O001");
+  await expect(dialog.getByRole("combobox", { name: "关联车辆", exact: true })).toHaveValue("V01");
+  await expect(dialog.getByLabel("现场信息完整性")).toContainText("车辆当前位置");
+  await expect(dialog.getByRole("button", { name: "提交异常" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "获取当前位置", exact: true })).toBeEnabled();
+  expect(state.posts).toHaveLength(0);
+  expect(writes).toHaveLength(0);
+  expect(await page.evaluate(() => (window as any).__onsiteGpsCalls)).toBe(0);
+});
+
+test("未选订单的现场上报不会借用工作台中其他事件", async ({ page }) => {
+  await setup(page, "normal", "DISPATCHER");
+  await page.getByRole("combobox", { name: "关联订单", exact: true }).selectOption("");
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".assistant-error")).toContainText("先在助手中选择本人有权限的配送订单");
+});
+
+test("关联现有事件的现场上报只打开补充表单，不创建重复异常", async ({ page }) => {
+  await setup(page);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/v1/incidents")) writes.push(request.url());
+  });
+  await page.getByRole("button", { name: "关联当前异常", exact: true }).click();
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "补充现场信息", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "保存现场信息", exact: true })).toBeDisabled();
+  await expect(dialog).toContainText("原分析与候选需重新核验");
+  expect(writes).toHaveLength(0);
+});
 test("赛题一同一 conversation_id 多轮补问、子任务去重、主动继续与业务状态分离", async ({
   page,
 }) => {

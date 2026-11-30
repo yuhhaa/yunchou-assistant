@@ -34,10 +34,11 @@ function json(res: ServerResponse, status: number, body: object) {
   res.end(JSON.stringify(body));
 }
 
-export function createAmapMiddleware() {
+export function createAmapMiddleware(options: { localOnly?: boolean } = {}) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith(prefix + "/")) return next();
     if (
+      options.localOnly !== false &&
       !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
         req.socket.remoteAddress || "",
       )
@@ -81,7 +82,11 @@ export function createAmapMiddleware() {
     if (req.url === prefix + "/_status")
       return json(res, 200, {
         configured: !!externalOrigin || validSecret,
-        mode: externalOrigin ? "team-proxy" : "local-development",
+        mode: externalOrigin
+          ? "team-proxy"
+          : options.localOnly === false
+            ? "server-proxy"
+            : "local-development",
       });
     if (!validSecret && !externalOrigin)
       return json(res, 503, { error: "AMAP_AUTH_NOT_CONFIGURED" });
@@ -148,10 +153,11 @@ export function createAmapMiddleware() {
 }
 const roadPrefix = "/_AMapRoad/driving";
 // Server-side road snapping with the Web Service key; the key never reaches the browser.
-export function createRoadMiddleware() {
+export function createRoadMiddleware(options: { localOnly?: boolean } = {}) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url || req.url.split("?", 1)[0] !== roadPrefix) return next();
     if (
+      options.localOnly !== false &&
       !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
         req.socket.remoteAddress || "",
       )
@@ -184,6 +190,9 @@ export function createRoadMiddleware() {
     const origin = incoming.searchParams.get("origin") || "";
     const destination = incoming.searchParams.get("destination") || "";
     const waypoints = incoming.searchParams.get("waypoints") || "";
+    const strategy = incoming.searchParams.get("strategy") ?? "0";
+    if (!["0", "10", "12", "13"].includes(strategy))
+      return json(res, 400, { error: "BAD_DRIVING_STRATEGY" });
     if (
       !isCoordinate(origin) ||
       !isCoordinate(destination) ||
@@ -196,7 +205,7 @@ export function createRoadMiddleware() {
     target.searchParams.set("origin", origin);
     target.searchParams.set("destination", destination);
     if (waypoints) target.searchParams.set("waypoints", waypoints);
-    target.searchParams.set("strategy", "0");
+    target.searchParams.set("strategy", strategy);
     target.searchParams.set("extensions", "base");
     const fail = () => {
       if (!res.destroyed && !res.writableEnded)

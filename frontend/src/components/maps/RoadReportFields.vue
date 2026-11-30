@@ -16,6 +16,34 @@ const picking = ref<"location" | "start" | "end">("location");
 const retry = ref(0);
 const locating = ref(false);
 const message = ref("");
+const now = ref(Date.now());
+const clock = setInterval(() => {
+  now.value = Date.now();
+}, 1000);
+const staleLocation = computed(
+  () =>
+    !!location.value &&
+    now.value - Date.parse(location.value.captured_at) >= 300_000,
+);
+const sameEndpoints = computed(
+  () =>
+    !!start.value &&
+    !!end.value &&
+    start.value[0] === end.value[0] &&
+    start.value[1] === end.value[1],
+);
+const missing = computed(() => [
+  ...(!location.value
+    ? ["车辆当前位置"]
+    : staleLocation.value
+      ? ["重新确认位置（已超过5分钟）"]
+      : []),
+  ...(!roadName.value.trim() ? ["道路名称"] : []),
+  ...(!direction.value.trim() ? ["行驶方向"] : []),
+  ...(!start.value ? ["拥堵起点"] : []),
+  ...(!end.value ? ["拥堵终点"] : []),
+  ...(sameEndpoints.value ? ["不同的拥堵起点和终点"] : []),
+]);
 let alive = true;
 const labels = { location: "车辆当前位置", start: "拥堵起点", end: "拥堵终点" };
 
@@ -119,8 +147,9 @@ function locate() {
   );
 }
 
-watch([location, roadName, direction, start, end], () => {
+watch([location, roadName, direction, start, end, staleLocation], () => {
   report.value =
+    !missing.value.length &&
     location.value &&
     start.value &&
     end.value &&
@@ -139,12 +168,19 @@ watch([location, roadName, direction, start, end], () => {
 });
 onUnmounted(() => {
   alive = false;
+  clearInterval(clock);
 });
 </script>
 
 <template>
   <fieldset class="road-fields">
     <legend>车辆位置与拥堵路段</legend>
+    <p>
+      先确认车辆所在点，再选择拥堵起终点。地图上的配送节点不是实时定位；电脑定位可能是电脑所在位置，请核对是否与车辆一致。
+    </p>
+    <p v-if="initial">
+      原道路名称和拥堵范围已带入，请重新定位或选择车辆当前位置；不会自动刷新旧位置的采集时间。
+    </p>
     <div class="form-row">
       <label
         >道路名称<input
@@ -193,6 +229,24 @@ onUnmounted(() => {
       {{ end ? "已有终点" : "终点待选" }}</small
     >
     <p v-if="message" role="status">{{ message }}</p>
+    <p role="status" aria-label="现场信息完整性">
+      {{
+        missing.length
+          ? "待补充：" + missing.join("、")
+          : "现场信息已填齐，请核对车辆位置和拥堵范围后保存。"
+      }}
+    </p>
+    <small v-if="location"
+      >位置来源：{{
+        location.source === "GPS"
+          ? "GPS（WGS84，服务端转换）"
+          : "地图选点（GCJ-02）"
+      }}
+      ·
+      {{
+        new Date(location.captured_at).toLocaleTimeString("zh-CN")
+      }}。位置超过5分钟须重新确认；当前不持续跟踪车辆。</small
+    >
     <div class="road-pick-map">
       <AmapMap
         :model="model"
@@ -214,7 +268,7 @@ onUnmounted(() => {
 <style scoped>
 .road-fields {
   min-width: 0;
-  border: 1px solid #d5dedb;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px;
 }
@@ -223,7 +277,7 @@ onUnmounted(() => {
   margin: 8px 0;
 }
 .road-fields [aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px #237267;
+  box-shadow: inset 0 0 0 2px var(--forest);
 }
 .road-pick-map {
   position: relative;

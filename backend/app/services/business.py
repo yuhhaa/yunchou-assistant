@@ -228,6 +228,8 @@ class Business:
                 data = status.incident_list(session, actor)
             elif action == "incident_workspace":
                 data = status.incident_workspace(session, actor, **kwargs)
+            elif action == "incident_timeline":
+                data = status.incident_timeline(session, actor, **kwargs)
             elif action == "notifications":
                 data = status.notifications(session, actor)
             elif action == "fleet":

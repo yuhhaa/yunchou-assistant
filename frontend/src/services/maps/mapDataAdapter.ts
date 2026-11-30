@@ -13,6 +13,7 @@ export type DeliveryMarker = {
   nodeId?: string;
   orderNos?: string[];
   vehicleId?: string;
+  simulation?: { selected: boolean };
 };
 export type DeliveryLayer = {
   role: "current" | "original" | "candidate";
@@ -23,6 +24,7 @@ export type DeliveryLayer = {
   distanceM?: number | null;
   durationSeconds?: number | null;
   muted?: boolean;
+  simulation?: { color: string; emphasized: boolean };
 };
 export type MapModel = {
   markers: DeliveryMarker[];

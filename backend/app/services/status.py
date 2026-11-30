@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app import models as m
 from app.errors import DomainError
@@ -39,7 +39,14 @@ def current_plan(session, plan):
             check_plan(session, plan, reservation_required=plan.status == "APPROVED_PENDING_ACK")
         except PersistedConflict:
             pass
-    return plan_data(plan)
+    from app.services.plan_explanation import project
+
+    data = plan_data(plan)
+    data["explanation"] = project(session, plan, data)
+    from app.services.approval_review import project as approval_review
+
+    data["approval_review"] = approval_review(session, plan)
+    return data
 
 
 def job_data(session, actor, job_id, *, tool=False):
@@ -58,7 +65,17 @@ def job_data(session, actor, job_id, *, tool=False):
     if result and job.job_type == "CHAT":
         from app.services.chat import reconcile
 
-        result = reconcile(result, actor, None, existing_session=session).model_dump(mode="json")
+        if job.input.get("followup_job_id"):
+            result["job_ids"] = list(
+                dict.fromkeys([*result["job_ids"], job.input["followup_job_id"]])
+            )
+        result = reconcile(
+            result,
+            actor,
+            None,
+            existing_session=session,
+            clarification=job.input.get("clarification"),
+        ).model_dump(mode="json")
         if job.result["reply"].startswith("SIMULATION"):
             result["reply"] = "SIMULATION 本地规则模拟器：" + result["reply"]
     if result and job.job_type == "IMPACT_ANALYSIS":
@@ -75,6 +92,7 @@ def job_data(session, actor, job_id, *, tool=False):
         "result": result,
         "error": job.error,
         "poll_after_seconds": 2 if job.status == "QUEUED" else 5,
+        "followup_job_id": job.input.get("followup_job_id"),
     }
 
 
@@ -231,6 +249,125 @@ def incident_workspace(session, actor, incident_id):
         "analyses": projected_analyses,
         "plans": projected_plans,
     }
+
+
+# Audit action -> (step, Chinese label). Read-only projection assembled entirely
+# from rows already written by other services (AuditEvent, Analysis, Plan,
+# DriverAcknowledgement); this adds no new writes and does not affect incident/plan state.
+_TIMELINE_LABELS = {
+    "upsert_incident": ("REPORTED", "异常登记"),
+    "verify_window": ("VERIFIED", "收货时间核实"),
+    "manual_handoff": ("MANUAL_HANDOFF", "转人工"),
+    "reopen_manual_incident": ("REOPENED", "重新进入处置"),
+    "approve_plan": ("APPROVED", "调度审批"),
+    "auto_approval_decision": ("AUTO_APPROVED", "规则自动审核"),
+    "reject_plan": ("REJECTED", "方案被拒绝"),
+    "driver_receipt": ("DRIVER_RECEIPT", "司机回执"),
+    "stop_completion": ("STOP_COMPLETED", "停靠点完成"),
+}
+
+
+def incident_timeline(session, actor, incident_id):
+    incident = incident_access(session, actor, incident_id)
+    analyses = session.scalars(
+        select(m.Analysis)
+        .where(m.Analysis.tenant_id == actor.tenant_id, m.Analysis.incident_id == incident.id)
+        .order_by(m.Analysis.created_at, m.Analysis.id)
+    ).all()
+    plans = session.scalars(
+        select(m.Plan)
+        .where(m.Plan.tenant_id == actor.tenant_id, m.Plan.incident_id == incident.id)
+        .order_by(m.Plan.created_at, m.Plan.id)
+    ).all()
+    plan_ids = [p.id for p in plans]
+    if plan_ids:
+        audit_events = session.scalars(
+            select(m.AuditEvent)
+            .where(
+                m.AuditEvent.tenant_id == actor.tenant_id,
+                or_(
+                    (m.AuditEvent.entity_type == "INCIDENT") & (m.AuditEvent.entity_id == incident.id),
+                    (m.AuditEvent.entity_type == "PLAN") & (m.AuditEvent.entity_id.in_(plan_ids)),
+                ),
+            )
+            .order_by(m.AuditEvent.created_at, m.AuditEvent.id)
+        ).all()
+        acknowledgements = session.scalars(
+            select(m.DriverAcknowledgement)
+            .where(
+                m.DriverAcknowledgement.tenant_id == actor.tenant_id,
+                m.DriverAcknowledgement.plan_id.in_(plan_ids),
+            )
+            .order_by(m.DriverAcknowledgement.created_at, m.DriverAcknowledgement.id)
+        ).all()
+    else:
+        audit_events = session.scalars(
+            select(m.AuditEvent)
+            .where(
+                m.AuditEvent.tenant_id == actor.tenant_id,
+                m.AuditEvent.entity_type == "INCIDENT",
+                m.AuditEvent.entity_id == incident.id,
+            )
+            .order_by(m.AuditEvent.created_at, m.AuditEvent.id)
+        ).all()
+        acknowledgements = []
+    events = [
+        {
+            "step": "REPORTED",
+            "label": "异常上报",
+            "occurred_at": iso(incident.reported_at),
+            "entity_type": "INCIDENT",
+            "entity_id": incident.id,
+            "detail": {"event_type": incident.event_type, "description": incident.description},
+        }
+    ]
+    for analysis in analyses:
+        events.append(
+            {
+                "step": "ANALYZED",
+                "label": "影响分析完成",
+                "occurred_at": iso(analysis.created_at),
+                "entity_type": "ANALYSIS",
+                "entity_id": analysis.id,
+                "detail": {"analysis_id": analysis.id},
+            }
+        )
+    for plan in plans:
+        events.append(
+            {
+                "step": "PLAN_GENERATED",
+                "label": "生成候选方案",
+                "occurred_at": iso(plan.created_at),
+                "entity_type": "PLAN",
+                "entity_id": plan.id,
+                "detail": {"plan_id": plan.id, "plan_group_id": plan.plan_group_id},
+            }
+        )
+    for event in audit_events:
+        step, label = _TIMELINE_LABELS.get(event.action, (event.action.upper(), event.action))
+        events.append(
+            {
+                "step": step,
+                "label": label,
+                "occurred_at": iso(event.created_at),
+                "entity_type": event.entity_type,
+                "entity_id": event.entity_id,
+                "detail": event.detail or {},
+            }
+        )
+    for ack in acknowledgements:
+        events.append(
+            {
+                "step": "DRIVER_ACK",
+                "label": "司机确认" if ack.accepted else "司机拒绝",
+                "occurred_at": iso(ack.created_at),
+                "entity_type": "PLAN",
+                "entity_id": ack.plan_id,
+                "detail": {"driver_id": ack.driver_id, "accepted": ack.accepted},
+            }
+        )
+    events.sort(key=lambda e: e["occurred_at"] or "")
+    return {"incident_id": incident.id, "events": events}
 
 
 def notifications(session, actor):

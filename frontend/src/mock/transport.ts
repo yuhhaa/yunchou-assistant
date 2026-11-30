@@ -305,6 +305,8 @@ function candidates(inc: Incident, a: Analysis): Schema["GenerationOutput"] {
       }));
     return {
       plan_id: `PLAN_DEMO_${++serial}`,
+      explanation: null,
+      approval_review: null,
       approval_mode: null,
       plan_group_id: "GROUP_DEMO",
       plan_version: 1,

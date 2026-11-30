@@ -220,7 +220,34 @@ class Dependency(StrictModel):
     version: str
 
 
+class PlanExplanation(StrictModel):
+    comparison_available: bool
+    recommended: bool
+    baseline_late_order_count: int | None
+    baseline_total_delay_minutes: int | None
+    late_orders_reduced: int | None
+    delay_minutes_reduced: int | None
+    summary: str
+    recommendation_reason: str
+    tradeoffs: list[str]
+    evidence_refs: list[str]
+
+
+class ApprovalReview(StrictModel):
+    decision: Literal["NOT_RECORDED", "REQUIRES_MANUAL", "AUTO_APPROVED", "MANUAL_APPROVED"]
+    policy: str | None
+    reviewed_at: Timestamp | None
+    reasons: list[str]
+    next_actor: Literal["NONE", "DISPATCHER", "DRIVER", "RECOMPUTE"]
+    next_step: str
+    reservation_expires_at: Timestamp | None
+    required_driver_count: int
+    accepted_driver_count: int
+
+
 class PlanOutput(StrictModel):
+    approval_review: ApprovalReview | None = None
+    explanation: PlanExplanation | None = None
     approval_mode: Literal["AUTOMATIC_RULE", "MANUAL"] | None = None
     plan_id: Identifier
     plan_group_id: Identifier
@@ -253,6 +280,20 @@ class IncidentWorkspaceOutput(StrictModel):
     incident: IncidentOutput
     analyses: list[AnalysisOutput]
     plans: list[PlanOutput]
+
+
+class TimelineEvent(StrictModel):
+    step: str
+    label: str
+    occurred_at: Timestamp | None
+    entity_type: str
+    entity_id: Identifier
+    detail: dict[str, JsonValue]
+
+
+class IncidentTimelineOutput(StrictModel):
+    incident_id: Identifier
+    events: list[TimelineEvent]
 
 
 class GenerationOutput(StrictModel):
@@ -306,9 +347,12 @@ class MapNodeOutput(StrictModel):
 
 class MapVehicleOutput(StrictModel):
     vehicle_id: Identifier
+    status: Literal["AVAILABLE", "ON_TASK", "UNAVAILABLE"] | None = None
     route_revision: int
     location_node_id: Identifier
     location_basis: Literal["NODE"]
+    breakdown_incident_id: Identifier | None = None
+    breakdown_status: str | None = None
 
 
 class MapOutput(StrictModel):
@@ -419,6 +463,7 @@ class JobOutput(StrictModel):
     result: RunResult | AnalysisOutput | GenerationOutput | MapRoutingOutput | None
     error: ErrorDetail | None
     poll_after_seconds: Literal[2, 5]
+    followup_job_id: Identifier | None = None
 
 
 class DemoMapPoint(StrictModel):

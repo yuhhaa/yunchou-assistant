@@ -47,7 +47,14 @@ def test_deepseek_continuation_gets_authorized_completed_analysis(flow):
         "/chat", {"message": "继续", "conversation_id": first["conversation_id"]}
     ).json()["data"]
     run_chat(second["job_id"], session_factory=flow.factory, settings=settings, platform=Continue())
-    assert len(seen) == 1
+    assert len(seen) == 2
+    assert (
+        sum(
+            item["job_type"] == "PLAN_GENERATION" and item["job_status"] == "QUEUED"
+            for item in seen
+        )
+        == 1
+    )
     assert seen[0]["job_id"] == jid
     assert seen[0]["result"]["analysis_status"] == "VALID"
     assert seen[0]["result"]["analysis_id"]
@@ -117,9 +124,7 @@ def test_current_analysis_supersedes_old_job_state(flow, old_status):
         "expected_incident_version": incident["incident_version"],
         "snapshot_id": context["snapshot_id"],
     }
-    old, current = [
-        flow.post("/impact-analyses", body).json()["data"]["job_id"] for _ in range(2)
-    ]
+    old, current = [flow.post("/impact-analyses", body).json()["data"]["job_id"] for _ in range(2)]
     with flow.factory() as session, session.begin():
         session.get(m.Job, old).status = old_status
         user = session.scalar(select(m.User).where(m.User.username == "driver01"))
