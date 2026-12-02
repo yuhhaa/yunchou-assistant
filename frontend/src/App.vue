@@ -8,12 +8,14 @@ import {
   Menu,
   RefreshCw,
   MessageSquareText,
+  Map,
+  Route as RouteIcon,
   X,
   ArrowRight,
   CheckCircle2,
   AlertTriangle,
 } from "lucide-vue-next";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useOps } from "./stores/ops";
 import Assistant from "./components/Assistant.vue";
 import { label } from "./lib/format";
@@ -22,10 +24,13 @@ const ops = useOps(),
   router = useRouter(),
   menu = ref(false);
 const links = [
-  ["/overview", "城市总览"],
-  ["/incidents", "异常工作台"],
-  ["/plans", "恢复方案"],
-];
+  { to: "/overview", title: "城市总览", icon: Map },
+  { to: "/incidents", title: "异常工作台", icon: AlertTriangle },
+  { to: "/plans", title: "恢复方案", icon: RouteIcon },
+] as const;
+const activeLinkIndex = computed(() =>
+  links.findIndex(({ to }) => to === route.path),
+);
 function logout() {
   ops.assistantOpen = false;
   ops.logout();
@@ -48,14 +53,23 @@ function logout() {
         ><span>运筹助手<small>YUNCHOU / MOBILITY</small></span></RouterLink
       >
       <span v-if="ops.isDriver" class="driver-header-role">司机工作空间</span>
-      <nav v-if="!ops.isDriver" class="pill-nav" :class="{ open: menu }">
+      <nav
+        v-if="!ops.isDriver"
+        class="pill-nav"
+        aria-label="工作空间导航"
+        :class="{ open: menu }"
+        :style="{ '--active-tab': activeLinkIndex }"
+      >
+        <span v-show="activeLinkIndex >= 0" class="pill-nav-lens" aria-hidden="true" />
         <RouterLink
-          v-for="[to, title] in links"
+          v-for="{ to, title, icon } in links"
           :key="to"
-          :to="to!"
+          :to="to"
           @click="menu = false"
-          >{{ title }}</RouterLink
         >
+          <component :is="icon" :size="16" :stroke-width="1.8" aria-hidden="true" />
+          <span>{{ title }}</span>
+        </RouterLink>
       </nav>
       <div class="header-actions">
         <span class="environment"

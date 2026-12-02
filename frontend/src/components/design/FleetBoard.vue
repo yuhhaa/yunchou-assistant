@@ -4,6 +4,7 @@ import { AlertTriangle, PackageSearch, Gauge } from "lucide-vue-next";
 import { useOps } from "../../stores/ops";
 import type { Schema } from "../../api/types";
 import { label } from "../../lib/format";
+import TiltCard from "./TiltCard.vue";
 const ops = useOps();
 const emit = defineEmits<{ select: [string] }>();
 // Read-only fleet summary from data already in the store (ops.fleet / ops.incidents /
@@ -91,9 +92,12 @@ function urgent(row: Row) {
       <b>按紧急程度排序 · 供人工判断调序空间，不代替审批</b>
     </div>
     <div class="fleet-board-rows">
-      <button
+      <TiltCard
         v-for="row in rows"
         :key="row.vehicleId"
+        as="button"
+        type="button"
+        :max="6"
         class="fleet-board-row"
         :class="{
           alert: !!row.incidentType,
@@ -117,7 +121,7 @@ function urgent(row: Row) {
         <span v-if="spare(row)" class="fleet-board-spare">
           <Gauge :size="13" />可能有余力
         </span>
-      </button>
+      </TiltCard>
       <p v-if="!rows.length" class="empty-inline">暂无车队数据。</p>
     </div>
     <small class="fleet-board-note"

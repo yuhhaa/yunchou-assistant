@@ -25,7 +25,7 @@ test("调度演示：总览、分析、比较、审批后必须等待司机回�
   page.on("pageerror", (e) => errors.push(e.message));
   await demo(page);
   await expect(page.getByText("DEMO · 演示数据")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "当前配送" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /城市配送\s*总览/ })).toBeVisible();
   await page.screenshot({
     path: "screenshots/01-overview.png",
     fullPage: true,
@@ -288,11 +288,18 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
 
 test("车辆范围切换只显示对应快照，车队规模保持独立", async ({ page }) => {
   await demo(page);
-  await expect(page.locator(".fleet-major")).toContainText("04");
-  await expect(page.locator(".fleet-pair")).toContainText("05");
-  await page.getByLabel("选择配送车辆").selectOption("V02");
-  await expect(page.locator(".fleet-major")).toContainText("02");
-  await expect(page.locator(".fleet-head")).toContainText("V02");
+  const metrics = page
+    .getByRole("region", { name: "配送任务摘要" })
+    .locator(".overview-metrics > div");
+  const pending = metrics.filter({ hasText: "本车待配送" }).locator("dd");
+  const inTransit = metrics.filter({ hasText: "在途车辆" }).locator("dd");
+  const vehicle = page.getByLabel("选择配送车辆");
+  await expect(pending).toHaveText("4");
+  await expect(inTransit).toHaveText("5");
+  await vehicle.selectOption("V02");
+  await expect(pending).toHaveText("2");
+  await expect(inTransit).toHaveText("5");
+  await expect(vehicle).toHaveValue("V02");
   await page
     .getByRole("button", { name: "配送任务与地图", exact: true })
     .click();

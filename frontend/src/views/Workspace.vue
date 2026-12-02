@@ -45,6 +45,7 @@ import IncidentTimeline from "../components/design/IncidentTimeline.vue";
 import RiskRibbon from "../components/design/RiskRibbon.vue";
 import PlanInstrument from "../components/design/PlanInstrument.vue";
 import DeliveryProgress from "../components/design/DeliveryProgress.vue";
+import TiltCard from "../components/design/TiltCard.vue";
 import { useDeliveryMaps } from "../composables/useDeliveryMaps";
 import { useFleetRoutes } from "../composables/useFleetRoutes";
 import type { Incident, Schema } from "../api/types";
@@ -71,6 +72,22 @@ const eventType = ref<
   windowStart = ref(""),
   windowEnd = ref("");
 const selectedOrder = ref("");
+const overviewMap = ref<HTMLElement>();
+function toggleOverviewTool(tool: "simulation" | "network") {
+  if (tool === "simulation") {
+    simulationOpen.value = !simulationOpen.value;
+    showNetwork.value = false;
+  } else {
+    showNetwork.value = !showNetwork.value;
+    simulationOpen.value = false;
+  }
+  if (
+    (simulationOpen.value || showNetwork.value) &&
+    matchMedia("(max-width: 960px)").matches
+  ) {
+    overviewMap.value?.scrollIntoView({ block: "start" });
+  }
+}
 const includeRoad = ref(false);
 const roadReport = ref<Schema["RoadReport"] | null>(null);
 const roadEdit = ref<Incident>();
@@ -611,167 +628,161 @@ onUnmounted(() => {
 </script>
 <template>
   <main v-if="route.path === '/overview'" class="overview-main">
-    <section class="city-stage" :class="{ 'simulation-open': simulationOpen }">
-      <SimulationDispatch v-model:open="simulationOpen" v-slot="simulation">
-        <div
-          class="overview-live-map"
-          :class="{ 'simulated-traffic': showSimulatedTraffic }"
-        >
+    <section class="overview-hero" aria-labelledby="overview-title">
+      <div class="overview-controls">
+        <h1 id="overview-title">城市配送<span>总览</span></h1>
+        <p class="overview-description">
+          查看车队任务、规划模拟配送路线，或进入工作台处理异常。
+        </p>
+        <TiltCard class="overview-vehicle-card" aria-label="配送任务摘要">
+          <label v-if="ops.fleet.length" class="overview-vehicle-label">
+            <Truck :size="17" aria-hidden="true" />
+            <span>车辆范围</span>
+            <select
+              :value="ops.selectedVehicleId"
+              aria-label="选择配送车辆"
+              @change="ops.chooseVehicle(($event.target as HTMLSelectElement).value)"
+            >
+              <option
+                v-for="v in ops.fleet"
+                :key="v.vehicle_id"
+                :value="v.vehicle_id"
+              >
+                {{ v.vehicle_no }} / {{ v.vehicle_id }}
+              </option>
+            </select>
+          </label>
+          <dl class="overview-metrics">
+            <div>
+              <dt>本车待配送</dt>
+              <dd>{{ activeOrders.length }}</dd>
+            </div>
+            <div>
+              <dt>在途车辆</dt>
+              <dd>
+                {{ ops.fleet.filter((v) => v.status === "ON_TASK").length }}
+              </dd>
+            </div>
+            <div>
+              <dt>授权异常</dt>
+              <dd>{{ ops.incidents.length }}</dd>
+            </div>
+          </dl>
+        </TiltCard>
+        <div class="overview-actions">
+          <button
+            type="button"
+            class="primary overview-simulation-button"
+            :aria-expanded="simulationOpen"
+            @click="toggleOverviewTool('simulation')"
+          >
+            <MapPin :size="17" /> 自定义模拟配送 <ArrowRight :size="17" />
+          </button>
+          <button
+            type="button"
+            class="secondary overview-map-button"
+            :aria-expanded="showNetwork"
+            @click="toggleOverviewTool('network')"
+          >
+            配送任务与地图 <ArrowUpRight :size="16" />
+          </button>
+          <RouterLink to="/incidents" class="text-link overview-incidents-link">
+            进入异常工作台 <ArrowUpRight :size="15" />
+          </RouterLink>
+        </div>
+      </div>
+      <div ref="overviewMap" class="city-stage overview-map-stage">
+        <SimulationDispatch v-model:open="simulationOpen" v-slot="simulation">
+          <div
+            class="overview-live-map"
+            :class="{ 'simulated-traffic': showSimulatedTraffic }"
+          >
+            <MapView
+              :demo-map="currentMap"
+              :data-loading="mapLoading"
+              :data-error="mapError"
+              :local-sample="showSimulatedTraffic"
+              :fleet-layers="fleetRouteLayers"
+              :simulated-scenery="showSimulatedTraffic"
+              :simulation-markers="simulation.markers"
+              :simulation-layers="simulation.layers"
+              :simulation-fit-key="simulation.fitKey"
+              :picking="simulation.picking"
+              @pick="simulation.pick"
+              @select-simulation="simulation.select"
+              @refresh="refreshMaps"
+              @select-node="selectMapNode"
+              :context="ops.context"
+              :stops="baseStops"
+              vehicle-id=""
+              v-model:selected-order="selectedOrder"
+              :risk-orders="riskOrders"
+              :incident-vehicle-ids="incidentVehicleIds"
+              :incident-vehicle-types="incidentVehicleTypes"
+              :data-mode="ops.mode"
+              :compact="true"
+              :inspect="false"
+              :dots-only="showSimulatedTraffic || showRealFleetTraffic"
+              title="城市实时配送"
+            />
+          </div>
+        </SimulationDispatch>
+        <div class="stage-topline">
+          <span><span class="status-dot" /> 配送地图</span
+          ><span
+            >{{ time(ops.context?.clock_time) }}
+            <span class="thin">业务时间</span></span
+          >
+        </div>
+        <div class="city-bottom">
+          <span
+            ><i /> {{ ops.mode === "demo" ? "独立演示数据" : "后端业务仿真" }} ·
+            {{
+              showRealFleetTraffic
+                ? "车流为路线示意，车辆位置以业务记录为准"
+                : "所有路线以配送快照为准"
+            }}</span
+          >
+        </div>
+        <aside v-if="showNetwork" class="network-panel network-upgraded">
+          <header>
+            <h3>配送任务与地图</h3>
+            <button
+              class="icon-button"
+              aria-label="关闭节点网络"
+              @click="showNetwork = false"
+            >
+              <X :size="18" />
+            </button>
+          </header>
           <MapView
-            :demo-map="currentMap"
-            :data-loading="mapLoading"
-            :data-error="mapError"
-            :local-sample="showSimulatedTraffic"
-            :fleet-layers="fleetRouteLayers"
-            :simulated-scenery="showSimulatedTraffic"
-            :simulation-markers="simulation.markers"
-            :simulation-layers="simulation.layers"
-            :simulation-fit-key="simulation.fitKey"
-            :picking="simulation.picking"
-            @pick="simulation.pick"
-            @select-simulation="simulation.select"
+            :demo-map="visibleMap"
+            :reference-map="validMapPlan ? currentMap : undefined"
+            :data-loading="mapLoading || previewMapLoading"
+            :data-error="visibleMapError"
+            :local-sample="ops.mode === 'demo' && ops.demoScenario === 'wuhan'"
             @refresh="refreshMaps"
             @select-node="selectMapNode"
             :context="ops.context"
             :stops="baseStops"
-            vehicle-id=""
+            :vehicle-id="mapScope"
             v-model:selected-order="selectedOrder"
             :risk-orders="riskOrders"
             :incident-vehicle-ids="incidentVehicleIds"
             :incident-vehicle-types="incidentVehicleTypes"
             :data-mode="ops.mode"
             :compact="true"
-            :inspect="false"
-            :dots-only="showSimulatedTraffic || showRealFleetTraffic"
-            title="城市实时配送"
+            title="所选车辆配送网络"
           />
-        </div>
-      </SimulationDispatch>
-      <div class="stage-topline">
-        <span><span class="status-dot" /> 城市配送总览</span
-        ><span
-          >{{ time(ops.context?.clock_time) }}
-          <span class="thin">业务时间</span></span
-        >
+          <h4 class="sequence-list-heading">授权停靠顺序</h4>
+          <RouteTimeline
+            :stops="baseStops"
+            :interactive="true"
+            :selected-order="selectedOrder"
+            @select="selectStop"
+          />
+        </aside>
       </div>
-      <div class="stage-intro">
-        <h1>当前配送</h1>
-        <p>选择车辆查看任务，或进入工作台处理异常。</p>
-      </div>
-      <aside class="fleet-glass">
-        <div class="fleet-head">
-          <span>配送任务 / {{ ops.selectedVehicleId }}</span
-          ><span class="live-tag">{{
-            ops.mode === "demo" ? "DEMO" : "SIMULATION"
-          }}</span>
-        </div>
-        <div class="fleet-major">
-          <b>{{ String(activeOrders.length).padStart(2, "0") }}</b
-          ><span>当前车辆未完成订单</span>
-        </div>
-        <div class="fleet-divider" />
-        <div class="fleet-pair">
-          <div>
-            <b>{{
-              String(
-                ops.fleet.filter((v) => v.status === "ON_TASK").length ?? 0,
-              ).padStart(2, "0")
-            }}</b
-            ><small>车队在途车辆</small>
-          </div>
-          <div>
-            <b class="lemon-text">{{
-              String(ops.incidents.length).padStart(2, "0")
-            }}</b
-            ><small>当前授权异常</small>
-          </div>
-        </div>
-        <button @click="router.push('/incidents')">
-          进入异常工作台 <ArrowUpRight :size="17" />
-        </button>
-      </aside>
-
-      <label v-if="ops.fleet.length" class="vehicle-scope"
-        >车辆范围<select
-          :value="ops.selectedVehicleId"
-          aria-label="选择配送车辆"
-          @change="
-            ops.chooseVehicle(($event.target as HTMLSelectElement).value)
-          "
-        >
-          <option
-            v-for="v in ops.fleet"
-            :key="v.vehicle_id"
-            :value="v.vehicle_id"
-          >
-            {{ v.vehicle_no }} / {{ v.vehicle_id }}
-          </option>
-        </select></label
-      >
-
-      <div class="city-bottom">
-        <span
-          ><i /> {{ ops.mode === "demo" ? "独立演示数据" : "后端业务仿真" }} ·
-          {{
-            showRealFleetTraffic
-              ? "车流为路线示意，车辆位置以业务记录为准"
-              : "所有路线以配送快照为准"
-          }}</span
-        >
-        <div class="city-map-actions">
-          <button
-            type="button"
-            :aria-expanded="simulationOpen"
-            @click="simulationOpen = !simulationOpen; showNetwork = false"
-          >
-            自定义模拟配送
-          </button>
-          <button
-            type="button"
-            @click="showNetwork = !showNetwork; simulationOpen = false"
-          >
-            配送任务与地图 <ArrowUpRight :size="17" />
-          </button>
-        </div>
-      </div>
-      <aside v-if="showNetwork" class="network-panel network-upgraded">
-        <header>
-          <h3>配送任务与地图</h3>
-          <button
-            class="icon-button"
-            aria-label="关闭节点网络"
-            @click="showNetwork = false"
-          >
-            <X :size="18" />
-          </button>
-        </header>
-        <MapView
-          :demo-map="visibleMap"
-          :reference-map="validMapPlan ? currentMap : undefined"
-          :data-loading="mapLoading || previewMapLoading"
-          :data-error="visibleMapError"
-          :local-sample="ops.mode === 'demo' && ops.demoScenario === 'wuhan'"
-          @refresh="refreshMaps"
-          @select-node="selectMapNode"
-          :context="ops.context"
-          :stops="baseStops"
-          :vehicle-id="mapScope"
-          v-model:selected-order="selectedOrder"
-          :risk-orders="riskOrders"
-          :incident-vehicle-ids="incidentVehicleIds"
-          :incident-vehicle-types="incidentVehicleTypes"
-          :data-mode="ops.mode"
-          :compact="true"
-          title="所选车辆配送网络"
-        />
-        <h4 class="sequence-list-heading">授权停靠顺序</h4>
-        <RouteTimeline
-          :stops="baseStops"
-          :interactive="true"
-          :selected-order="selectedOrder"
-          @select="selectStop"
-        />
-      </aside>
     </section>
     <section class="overview-strip">
       <div class="strip-title">
@@ -802,10 +813,7 @@ onUnmounted(() => {
       v-if="!ops.isDriver && ops.fleet.length > 1"
       @select="selectFleetVehicle"
     />
-    <RoadAlert
-      v-if="!ops.isDriver"
-      @select="selectIncident"
-    />
+    <RoadAlert v-if="!ops.isDriver" @select="selectIncident" />
     <section class="overview-secondary">
       <div>
         <Route :size="23" />
@@ -2432,23 +2440,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.city-stage.simulation-open :is(.stage-intro, .fleet-glass, .vehicle-scope) {
-  visibility: hidden;
-}
-.city-map-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.city-map-actions button {
-  gap: 5px;
-  border-radius: 8px;
-}
-.city-map-actions [aria-expanded="true"] {
-  color: var(--on-primary, white);
-  background: var(--forest);
-}
 .plan-comparison-table {
   margin-block: 14px;
   padding: 16px 20px;

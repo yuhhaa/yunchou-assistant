@@ -19,6 +19,7 @@ import "./product-refinement.css";
 import "./elegant-polish.css";
 import "./readability.css";
 import "./map-theme-ui.css";
+import "./dispatch-layout.css";
 import { applyAppTheme, savedTheme } from "./components/maps/mapThemes";
 applyAppTheme(savedTheme().id);
 // Lazy: Workspace now covers overview/incidents/plans/driver and keeps growing
@@ -50,3 +51,50 @@ router.beforeEach((to, from) => {
   }
 });
 app.use(router).mount("#app");
+
+const intro = document.getElementById("startup-intro");
+if (intro) {
+  const listeners = new AbortController();
+  const signal = listeners.signal;
+  const dismiss = () => {
+    listeners.abort();
+    intro.remove();
+  };
+  if (
+    matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    getComputedStyle(intro).visibility === "hidden"
+  ) {
+    dismiss();
+  } else {
+    intro.addEventListener(
+      "animationend",
+      (event) => {
+        if (event.target === intro) dismiss();
+      },
+      { signal },
+    );
+    intro.addEventListener("click", dismiss, { signal });
+    window.addEventListener("keydown", dismiss, { capture: true, signal });
+    void router.isReady().then(
+      () => {
+        requestAnimationFrame(() => {
+          if (!intro.isConnected) return;
+          const frame = document.querySelector("[data-startup-target]");
+          const bounds = frame?.getBoundingClientRect();
+          if (!bounds?.width || bounds.bottom > innerHeight || bounds.top < 0)
+            return;
+          const edges = [
+            bounds.top,
+            innerWidth - bounds.right,
+            innerHeight - bounds.bottom,
+            bounds.left,
+          ]
+            .map((edge) => `${Math.round(Math.max(edge, 0))}px`)
+            .join(" ");
+          intro.style.setProperty("--startup-target", `inset(${edges} round 26px)`);
+        });
+      },
+      () => {},
+    );
+  }
+}

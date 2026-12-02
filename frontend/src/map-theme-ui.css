@@ -16,6 +16,16 @@
   --shadow: var(--shadow-soft);
   color-scheme: light;
 }
+:root[data-map-theme="warm-sand"] {
+  --paper: #f4f0e8; --paper-2: #f8f5ee; --surface: #fff;
+  --ink: #14161b; --ink-2: #3f4046; --muted: #606269;
+  --forest: #14161b; --deep: #14161b; --mint: #e8e0d1;
+  --lemon: #f6b51e; --gold: #9b6100; --accent-ink: #241900;
+  --hero: #24231d; --hero-text: #fffdfa; --hero-muted: #e2dbcd;
+  --line: #e0dacf; --rule-strong: #c8bfaf; --focus: #885700;
+  --glass: #24231df0; --glass-light: #fffdf7ef;
+  --shadow-soft: 0 14px 40px -24px #14161b42;
+}
 :root[data-map-theme="normal"] {
   --paper: #f5f3ea; --paper-2: #ece9dc; --surface: #fffdf6;
   --ink: #343e34; --ink-2: #555f52; --muted: #6e7566;

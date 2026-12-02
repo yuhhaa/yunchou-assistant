@@ -9,6 +9,15 @@ export type MapTheme = {
 };
 export const mapThemes: MapTheme[] = [
   {
+    id: "warm-sand",
+    name: "暖砂",
+    style: "amap://styles/whitesmoke",
+    dark: false,
+    swatch: "#f4f0e8",
+    wall: "rgba(192, 179, 154, 0.86)",
+    roof: "rgba(248, 245, 238, 0.95)",
+  },
+  {
     id: "whitesmoke",
     name: "远山黛",
     style: "amap://styles/whitesmoke",
