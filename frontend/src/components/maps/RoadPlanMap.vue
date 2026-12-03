@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { id } from "../../api/client";
-import type { Plan, Schema } from "../../api/types";
+import type { Incident, Plan, Schema } from "../../api/types";
 import { useOps } from "../../stores/ops";
 import { time } from "../../lib/format";
 import type { MapModel } from "../../services/maps/mapDataAdapter";
+import { congestionOverlays } from "../../services/maps/congestion";
 import AmapMap from "./AmapMap.vue";
 
 const props = defineProps<{
   plan: Plan;
   vehicleId: string;
   area?: Schema["RoadComparison"]["avoid_area"];
+  incident?: Incident;
 }>();
 const ops = useOps();
 const road = ref<Schema["MapRouteOutput"]>();
@@ -27,24 +29,24 @@ const model = computed<MapModel | undefined>(() => {
     coordinates,
     geometryKind: "ROAD",
   }));
+  const congestion = congestionOverlays(props.incident ? [props.incident] : [], props.vehicleId);
+  layers.push(...congestion.layers);
   if (props.area && props.area.length)
     layers.unshift({
       role: "original",
       coordinates: [...props.area, props.area[0]!],
       geometryKind: "SCHEMATIC",
     });
+  const markers = congestion.markers;
+  if (origin) markers.push({
+    id: "road-origin",
+    label: "上报位置",
+    kind: "vehicle",
+    coordinates: origin,
+  });
   return {
     layers,
-    markers: origin
-      ? [
-          {
-            id: "road-origin",
-            label: "上报位置",
-            kind: "vehicle",
-            coordinates: origin,
-          },
-        ]
-      : [],
+    markers,
     issues: [],
     source: data.source,
     observedAt: data.retrieved_at,

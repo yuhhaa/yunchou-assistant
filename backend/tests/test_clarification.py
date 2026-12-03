@@ -51,13 +51,16 @@ def turn(flow, message, platform=None, **kwargs):
     return queued, data["result"]
 
 
-def test_short_multi_turn_reply_registers_one_incident_and_poll_keeps_specific_question(flow):
+@pytest.mark.parametrize("minutes_reply", ["20分钟", "20"])
+def test_short_multi_turn_reply_registers_one_incident_and_poll_keeps_specific_question(
+    flow, minutes_reply
+):
     first, answer = turn(flow, "堵车了", selected_order_no="O001")
     assert "多少分钟" in answer["reply"]
     assert answer["next_action"] == "ASK_USER"
     again = flow.get("/jobs/" + first["job_id"]).json()["data"]["result"]
     assert answer["reply"] == again["reply"]
-    second, answer = turn(flow, "20分钟", conversation_id=first["conversation_id"])
+    second, answer = turn(flow, minutes_reply, conversation_id=first["conversation_id"])
     assert answer["business_state"] == "PROCESSING"
     with flow.factory() as session:
         incidents = session.scalars(select(m.Incident)).all()
@@ -67,6 +70,12 @@ def test_short_multi_turn_reply_registers_one_incident_and_poll_keeps_specific_q
     run_chat(second["job_id"], session_factory=flow.factory, settings=flow.app.state.settings)
     with flow.factory() as session:
         assert len(session.scalars(select(m.Incident)).all()) == 1
+
+
+def test_bare_minutes_require_unanswered_road_context():
+    assert conversation_hint("20")["kind"] == "OTHER"
+    assert conversation_hint("0", history("堵车了"))["delay_minutes"] == 0
+    assert conversation_hint("1441", history("堵车了"))["missing_fields"] == ["delay_minutes"]
 
 
 def test_switching_order_does_not_revive_old_clarification(flow):

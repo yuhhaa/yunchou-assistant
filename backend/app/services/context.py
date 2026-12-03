@@ -4,7 +4,16 @@ from sqlalchemy import select
 
 from app import models as m
 from app.schemas import OrderInput, RouteStopInput, VehicleInput
-from app.services.common import expires, fail, get, iso, lock_fleet, rows, vehicle_access
+from app.services.common import (
+    dispatcher,
+    expires,
+    fail,
+    get,
+    iso,
+    lock_fleet,
+    rows,
+    vehicle_access,
+)
 
 
 def select_vehicle(session, actor, *, order_no=None, vehicle_id=None):
@@ -26,8 +35,8 @@ def select_vehicle(session, actor, *, order_no=None, vehicle_id=None):
     return vehicle_access(session, actor, vehicle_id)
 
 
-def make_context(session, actor, settings, *, order_no=None, vehicle_id=None):
-    lock_fleet(session, actor.tenant_id)
+def make_context(session, actor, settings, *, order_no=None, vehicle_id=None, fleet=False):
+    all_vehicles = lock_fleet(session, actor.tenant_id)
     if not actor.vehicle_id and actor.role == "DRIVER" and not vehicle_id and not order_no:
         empty = {
             "snapshot_id": m.new_id(),
@@ -57,17 +66,21 @@ def make_context(session, actor, settings, *, order_no=None, vehicle_id=None):
         )
         return empty
     vehicle = select_vehicle(session, actor, order_no=order_no, vehicle_id=vehicle_id)
+    if fleet:
+        dispatcher(actor)
+    vehicles = all_vehicles if fleet else [vehicle]
+    vehicle_ids = {v.id for v in vehicles}
     graph = session.scalar(
         select(m.RoutingGraph).where(m.RoutingGraph.tenant_id == actor.tenant_id)
     )
     if not graph:
         fail("DATA_INCOMPLETE", "Missing routing graph", 422, missing_fields=["routing"])
     orders = [
-        o for o in rows(session, m.Order, actor.tenant_id) if o.assigned_vehicle_id == vehicle.id
+        o for o in rows(session, m.Order, actor.tenant_id) if o.assigned_vehicle_id in vehicle_ids
     ]
     stops = sorted(
-        [s for s in rows(session, m.RouteStop, actor.tenant_id) if s.vehicle_id == vehicle.id],
-        key=lambda s: s.sequence_no,
+        [s for s in rows(session, m.RouteStop, actor.tenant_id) if s.vehicle_id in vehicle_ids],
+        key=lambda s: (s.vehicle_id, s.sequence_no),
     )
     payload = {
         "snapshot_id": m.new_id(),
@@ -93,6 +106,7 @@ def make_context(session, actor, settings, *, order_no=None, vehicle_id=None):
                 "driver_id": vehicle.driver_id,
                 "facts": vehicle.facts,
             }
+            for vehicle in vehicles
         ],
         "orders": [
             {
@@ -129,7 +143,7 @@ def make_context(session, actor, settings, *, order_no=None, vehicle_id=None):
         "selected_order_no": order_no,
     }
     dependencies = [
-        {"entity_type": "VEHICLE", "entity_id": vehicle.id, "version": str(vehicle.version)}
+        {"entity_type": "VEHICLE", "entity_id": v.id, "version": str(v.version)} for v in vehicles
     ]
     dependencies += [
         {"entity_type": "ORDER", "entity_id": o.id, "version": str(o.version)} for o in orders

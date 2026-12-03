@@ -18,11 +18,12 @@ import {
   Clock3,
   RefreshCw,
 } from "lucide-vue-next";
-import type { Context, Schema } from "../../api/types";
+import type { Context, Incident, Schema } from "../../api/types";
 import { label, time } from "../../lib/format";
 import { adaptMapData } from "../../services/maps/mapDataAdapter";
 import type { DeliveryLayer, DeliveryMarker, MapModel } from "../../services/maps/mapDataAdapter";
 import { adaptWuhanMap } from "../../services/maps/wuhanAdapter";
+import { congestionOverlays } from "../../services/maps/congestion";
 import type { LngLat } from "../../services/maps/amapSdk";
 
 import {
@@ -45,6 +46,7 @@ const props = withDefaults(
     selectedOrder?: string;
     riskOrders?: string[];
     incidentVehicleIds?: string[];
+    congestionIncidents?: Incident[];
     incidentVehicleTypes?: Record<string, string>;
     fleetLayers?: MapModel["layers"];
     simulatedScenery?: boolean;
@@ -149,13 +151,19 @@ const mapModel = computed(() => {
     ];
     model.fitKey = [model.fitKey, reported.capturedAt].join(":");
   }
+  if (props.congestionIncidents?.length) {
+    const congestion = congestionOverlays(props.congestionIncidents, props.vehicleId);
+    model.layers.push(...congestion.layers);
+    model.markers.push(...congestion.markers);
+    model.fitKey = [model.fitKey, ...congestion.layers.map(({ coordinates }) => coordinates.join(","))].join(":");
+  }
   return model;
 });
 const mappedData = computed(() => mapModel.value.markers.length > 0);
 const routeKind = computed(() =>
   mapModel.value.layers.some((l) => l.geometryKind === "SCHEMATIC")
     ? "schematic"
-    : mapModel.value.layers.length
+    : mapModel.value.layers.some((l) => l.role !== "congestion")
       ? "road"
       : "empty",
 );

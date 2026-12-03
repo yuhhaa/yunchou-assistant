@@ -270,6 +270,21 @@ def road_recovery(
     return write(request, actor, "generate_road_recovery", body, incident_id)
 
 
+@router.post("/incidents/{incident_id}/fleet-decision", status_code=202)
+def submit_fleet_decision(
+    request: Request, incident_id: str, body: RoadRecoveryInput, actor: Actor = actor_dependency
+):
+    return write(request, actor, "generate_fleet_decision", body, incident_id)
+
+
+@router.get("/incidents/{incident_id}/fleet-decision")
+def get_fleet_decision(request: Request, incident_id: str, actor: Actor = actor_dependency):
+    query_only(request, set())
+    return respond(
+        request, request.app.state.business.read(actor, "fleet_decision", incident_id=incident_id)
+    )
+
+
 @router.post("/agent-tools/incidents", operation_id="upsert_incident")
 def incident(request: Request, body: IncidentInput, actor: Actor = actor_dependency):
     return write(request, actor, "upsert_incident", body)
@@ -403,6 +418,9 @@ def conversation_messages(
 
 @router.get("/incidents")
 def list_incidents(request: Request, actor: Actor = actor_dependency):
+    from app.services.fleet_decision import record_presence
+
+    record_presence(request.app.state.settings, actor)
     return respond(request, request.app.state.business.read(actor, "incidents"))
 
 

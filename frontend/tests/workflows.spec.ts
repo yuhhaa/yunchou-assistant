@@ -9,6 +9,19 @@ async function demo(page: Page, role = "调度员演示") {
   await page.getByRole("button", { name: "体验独立演示空间" }).click();
   await page.getByRole("button", { name: role }).click();
 }
+test("武汉本地样例可在事件详情里规划五辆车", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "调度员演示" }).click();
+  await page.getByRole("link", { name: "异常工作台", exact: true }).click();
+
+  const panel = page.getByRole("region", { name: "AI 车队规划" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "交给 AI 规划", exact: true }).click();
+  await expect(panel.getByText(/5 辆车 · 预计总延误/)).toBeVisible();
+  await expect(panel.getByText("本地样例 · 里程与时间为模拟估算")).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(5);
+});
 async function candidates(page: Page) {
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
   await page.getByRole("button", { name: "执行影响分析" }).click();
@@ -144,7 +157,7 @@ test("移动调度与登录布局无横向溢出，助手可展开收起", async
   await page.getByLabel("发送给智能助手").fill("前面堵车了，估计晚20分钟");
   await page.getByRole("button", { name: "发送消息" }).click();
   await expect(page.locator(".chat-message.assistant")).toContainText(
-    "演示业务已登记异常",
+    "异常已登记",
   );
   await page.getByRole("button", { name: "关闭助手" }).click();
   await expect(
@@ -191,6 +204,23 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
   const writes: { path: string; headers: Record<string, string>; body: any }[] =
     [];
   let jobPolls = 0;
+  let fleetRequested = false;
+  const fleetResult = {
+    status: "RECOMMENDED",
+    routes: [{
+      vehicle_id: "V01",
+      order_nos: ["O002", "O001"],
+      original_order_nos: ["O001", "O002"],
+      total_delay_minutes: 3,
+      late_order_count: 1,
+      high_priority_delay_minutes: 0,
+      distance_m: 2500,
+      road_strategy: null,
+    }],
+    routing_source: "SIMULATION",
+    total_delay_minutes: 3,
+    total_distance_m: 2500,
+  };
   await page.route("**/api/v1/**", async (r) => {
     const req = r.request(),
       url = new URL(req.url()),
@@ -236,10 +266,31 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
         expect(req.headers()["idempotency-key"]).toMatch(/^[A-Za-z0-9_-]+$/);
         writes.push({ path, headers: req.headers(), body });
       }
-      data = await mockRequest(path + url.search, body ?? undefined);
+      if (path.endsWith("/fleet-decision")) {
+        if (req.method() === "POST") {
+          expect(body.expected_incident_version).toBeGreaterThan(0);
+          fleetRequested = true;
+          status = 202;
+          data = { job_id: "fleet-test", job_type: "FLEET_DECISION", job_status: "QUEUED" };
+        } else {
+          data = { decision: fleetRequested ? {
+            ...fleetResult,
+            job_id: "fleet-test",
+            trigger: "DISPATCHER_REQUEST",
+            created_at: new Date().toISOString(),
+          } : null };
+        }
+      } else if (path === "/jobs/fleet-test") {
+        data = {
+          job_id: "fleet-test", job_type: "FLEET_DECISION",
+          job_status: "SUCCEEDED", result_kind: "FLEET_DECISION", result: fleetResult,
+        };
+      } else {
+        data = await mockRequest(path + url.search, body ?? undefined);
+      }
       if (["/impact-analyses", "/recovery-plans", "/chat"].includes(path))
         status = 202;
-      if (path.startsWith("/jobs/")) {
+      if (path.startsWith("/jobs/") && path !== "/jobs/fleet-test") {
         jobPolls++;
         if (jobPolls === 1)
           data = { ...(data as any), job_status: "RUNNING", result: null };
@@ -267,6 +318,11 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
   await page.getByLabel("登录密码").fill("TEST_ONLY");
   await page.getByRole("button", { name: "登录工作空间", exact: true }).click();
   await expect(page.locator(".environment")).toBeVisible();
+  await page.getByRole("link", { name: "异常工作台", exact: true }).click();
+  const fleetPanel = page.getByRole("region", { name: "AI 车队规划" });
+  await fleetPanel.getByRole("button", { name: "交给 AI 规划" }).click();
+  await expect(fleetPanel.getByText("O002 → O001")).toBeVisible();
+  await expect(fleetPanel.getByText(/预计总延误 3 分钟/)).toBeVisible();
   await candidates(page);
   expect(jobPolls).toBeGreaterThanOrEqual(3);
   await page.getByRole("button", { name: "批准此方案" }).click();

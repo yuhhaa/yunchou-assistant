@@ -284,9 +284,9 @@ test("现场上报入口沿用所选订单，仅打开表单且不请求定位�
 test("未选订单的现场上报不会借用工作台中其他事件", async ({ page }) => {
   await setup(page, "normal", "DISPATCHER");
   await page.getByRole("combobox", { name: "关联订单", exact: true }).selectOption("");
-  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  await expect(page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true })).toBeDisabled();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".assistant-error")).toContainText("先在助手中选择本人有权限的配送订单");
+  await expect(page.locator(".chat-context")).toContainText("请选择关联订单或异常");
 });
 
 test("关联现有事件的现场上报只打开补充表单，不创建重复异常", async ({ page }) => {
@@ -331,9 +331,10 @@ test("赛题一同一 conversation_id 多轮补问、子任务去重、主动继
   );
   expect(state.posts[2].conversation_id).toBe("CONV_1");
   expect(state.posts[2].message).toContain("不要新建异常");
-  await page.locator(".ai-runtime-status summary").click();
-  await expect(page.locator(".ai-runtime-status")).toContainText("真实模型");
-  await expect(page.locator(".ai-runtime-status")).toContainText("模型配置状态不等于调用成功");
+  await expect(page.locator(".chat-message.user").last()).toContainText("继续处理当前异常");
+  await expect(page.locator(".chat-message.user").last()).not.toContainText("不要新建异常");
+  await expect(page.locator(".collaboration-header")).toContainText("直连模式");
+  await expect(page.locator(".ai-runtime-status")).toHaveCount(0);
   await page.screenshot({
     path: "screenshots/contest1/driver-ai-desktop.png",
     fullPage: true,

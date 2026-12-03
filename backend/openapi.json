@@ -1604,6 +1604,351 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/fleet-decision": {
+      "post": {
+        "summary": "Submit Fleet Decision",
+        "operationId": "submit_fleet_decision_api_v1_incidents__incident_id__fleet_decision_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Request-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Contract-Version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1.0"
+              ],
+              "default": "1.0"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,256}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadRecoveryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "持久化受理；请查询任务状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionQueuedOutput]"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BrowserLogin": []
+          }
+        ]
+      },
+      "get": {
+        "summary": "Get Fleet Decision",
+        "operationId": "get_fleet_decision_api_v1_incidents__incident_id__fleet_decision_get",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Request-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Contract-Version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1.0"
+              ],
+              "default": "1.0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功，data包含结构化业务结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[FleetDecisionOutput]"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BrowserLogin": []
+          }
+        ]
+      }
+    },
     "/api/v1/agent-tools/incidents": {
       "post": {
         "summary": "登记或补充配送异常",
@@ -8570,6 +8915,426 @@
         "title": "Envelope[QueuedOutput]",
         "type": "object"
       },
+      "FleetDecisionQueuedOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_type": {
+            "const": "FLEET_DECISION",
+            "title": "Job Type",
+            "type": "string"
+          },
+          "job_status": {
+            "enum": [
+              "QUEUED",
+              "RUNNING"
+            ],
+            "title": "Job Status",
+            "type": "string"
+          },
+          "incident_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "poll_after_seconds": {
+            "const": 2,
+            "title": "Poll After Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "job_type",
+          "job_status",
+          "incident_id",
+          "poll_after_seconds"
+        ],
+        "title": "FleetDecisionQueuedOutput",
+        "type": "object"
+      },
+      "Envelope[FleetDecisionQueuedOutput]": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetDecisionQueuedOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "error",
+          "request_id",
+          "operation_id",
+          "meta"
+        ],
+        "title": "Envelope[FleetDecisionQueuedOutput]",
+        "type": "object"
+      },
+      "FleetDecisionOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetDecisionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "FleetDecisionOutput",
+        "type": "object"
+      },
+      "FleetDecisionRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Vehicle Id",
+            "type": "string"
+          },
+          "order_nos": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "title": "Order Nos",
+            "type": "array"
+          },
+          "original_order_nos": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "title": "Original Order Nos",
+            "type": "array"
+          },
+          "total_delay_minutes": {
+            "title": "Total Delay Minutes",
+            "type": "integer"
+          },
+          "high_priority_delay_minutes": {
+            "title": "High Priority Delay Minutes",
+            "type": "integer"
+          },
+          "late_order_count": {
+            "title": "Late Order Count",
+            "type": "integer"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "road_strategy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "WAIT",
+                  "DETOUR",
+                  "RESEQUENCE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Strategy"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "order_nos",
+          "original_order_nos",
+          "total_delay_minutes",
+          "high_priority_delay_minutes",
+          "late_order_count",
+          "distance_m",
+          "road_strategy"
+        ],
+        "title": "FleetDecisionRoute",
+        "type": "object"
+      },
+      "FleetDecisionStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "trigger": {
+            "enum": [
+              "DISPATCHER_REQUEST",
+              "DISPATCHER_OFFLINE",
+              "UNATTENDED_TIMEOUT"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "RECOMMENDED",
+              "NO_FEASIBLE_ROUTE",
+              "FAILED",
+              "STALE"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/FleetDecisionRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "routing_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routing Source"
+          },
+          "total_delay_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Total Delay Minutes"
+          },
+          "high_priority_delay_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "High Priority Delay Minutes"
+          },
+          "total_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Total Distance M"
+          },
+          "road_geometry": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Road Geometry"
+          },
+          "blocked_vehicle_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "title": "Blocked Vehicle Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "trigger",
+          "status",
+          "created_at",
+          "valid_until",
+          "error"
+        ],
+        "title": "FleetDecisionStatus",
+        "type": "object"
+      },
+      "Envelope[FleetDecisionOutput]": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetDecisionOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "error",
+          "request_id",
+          "operation_id",
+          "meta"
+        ],
+        "title": "Envelope[FleetDecisionOutput]",
+        "type": "object"
+      },
       "AnalysisOutput": {
         "additionalProperties": false,
         "properties": {
@@ -10028,6 +10793,129 @@
         "title": "Envelope[StatusOutput]",
         "type": "object"
       },
+      "FleetDecisionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "RECOMMENDED",
+              "NO_FEASIBLE_ROUTE"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/FleetDecisionRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Valid Until"
+          },
+          "routing_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Routing Source"
+          },
+          "total_delay_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Total Delay Minutes"
+          },
+          "high_priority_delay_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "High Priority Delay Minutes"
+          },
+          "total_distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Total Distance M"
+          },
+          "road_geometry": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "maxItems": 2,
+                    "minItems": 2,
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Road Geometry"
+          },
+          "blocked_vehicle_ids": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "title": "Blocked Vehicle Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "routes"
+        ],
+        "title": "FleetDecisionResult",
+        "type": "object"
+      },
       "JobOutput": {
         "additionalProperties": false,
         "properties": {
@@ -10041,7 +10929,8 @@
               "CHAT",
               "IMPACT_ANALYSIS",
               "PLAN_GENERATION",
-              "MAP_ROUTING"
+              "MAP_ROUTING",
+              "FLEET_DECISION"
             ],
             "title": "Job Type",
             "type": "string"
@@ -10062,7 +10951,8 @@
               "CHAT",
               "IMPACT_ANALYSIS",
               "PLAN_GENERATION",
-              "MAP_ROUTING"
+              "MAP_ROUTING",
+              "FLEET_DECISION"
             ],
             "title": "Result Kind",
             "type": "string"
@@ -10080,6 +10970,9 @@
               },
               {
                 "$ref": "#/components/schemas/MapRoutingOutput"
+              },
+              {
+                "$ref": "#/components/schemas/FleetDecisionResult"
               },
               {
                 "type": "null"

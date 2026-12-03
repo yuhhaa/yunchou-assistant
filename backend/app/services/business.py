@@ -152,6 +152,10 @@ class Business:
                 from app.services import road_recovery
 
                 data, code = road_recovery.submit(*args, target_id, *suffix)
+            elif action == "generate_fleet_decision":
+                from app.services import fleet_decision
+
+                data, code = fleet_decision.submit(*args, target_id, *suffix)
             elif action in {"update_map_node", "refresh_map_routing"}:
                 from app.services import maps
 
@@ -228,6 +232,10 @@ class Business:
                 data = status.incident_list(session, actor)
             elif action == "incident_workspace":
                 data = status.incident_workspace(session, actor, **kwargs)
+            elif action == "fleet_decision":
+                from app.services import fleet_decision
+
+                data = fleet_decision.latest(session, actor, **kwargs)
             elif action == "incident_timeline":
                 data = status.incident_timeline(session, actor, **kwargs)
             elif action == "notifications":

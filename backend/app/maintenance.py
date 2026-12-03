@@ -95,9 +95,13 @@ def recover_jobs(session_factory):
     return recovered
 
 
-def maintenance_once(session_factory, publish):
+def maintenance_once(session_factory, publish, settings=None):
     expired = expire_reservations(session_factory=session_factory)
     recovered = recover_jobs(session_factory)
+    if settings and settings.fleet_decision_enabled:
+        from app.services.fleet_decision import queue_unattended
+
+        queue_unattended(session_factory, settings)
     return {**dispatch_outbox(session_factory, publish), "expired": expired, "recovered": recovered}
 
 
@@ -110,7 +114,7 @@ def main():
     factory = make_session_factory(make_engine(settings.database_url))
     while True:
         try:
-            maintenance_once(factory, publish)
+            maintenance_once(factory, publish, settings)
         except Exception:  # noqa: BLE001 - daemon retries sanitized dependency failure
             logger.error("maintenance_unavailable status=RETRY")
         time.sleep(settings.maintenance_interval_seconds)

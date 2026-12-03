@@ -8,6 +8,8 @@ from app.outputs import (
     ConversationMessagesOutput,
     DemoMapOutput,
     Envelope,
+    FleetDecisionOutput,
+    FleetDecisionQueuedOutput,
     GeocodeOutput,
     IncidentOutput,
     IncidentTimelineOutput,
@@ -112,6 +114,8 @@ def install_openapi(app):
                     "/incidents/{incident_id}/road-recovery",
                 }:
                     output = QueuedOutput
+                elif suffix == "/incidents/{incident_id}/fleet-decision":
+                    output = FleetDecisionQueuedOutput if method == "post" else FleetDecisionOutput
                 elif suffix == "/status":
                     output = (
                         ToolStatusOutput
@@ -148,7 +152,7 @@ def install_openapi(app):
                     "/incidents/{incident_id}/road-recovery",
                     "/chat",
                     "/map/routing/refresh",
-                }
+                } or (suffix == "/incidents/{incident_id}/fleet-decision" and method == "post")
                 operation["responses"] = {
                     str(202 if accepted else 200): response(
                         output,

@@ -3,7 +3,7 @@ import { createApp, h, ref, provide } from "vue";
 import MapView from "../../src/components/maps/MapView.vue";
 import { amapLoaderKey, loadAmap } from "../../src/services/maps/amapLoader";
 import { mockRequest } from "../../src/mock/transport";
-import type { Context } from "../../src/api/types";
+import type { Context, Incident } from "../../src/api/types";
 import type { GeographicRouteData } from "../../src/components/maps/types";
 import "../../src/styles.css";
 import "../../src/components/maps/maps.css";
@@ -17,6 +17,9 @@ const config = {
 };
 const base = context.route_stops;
 const fleetOverview = new URLSearchParams(location.search).has("fleet");
+const roadReport = new URLSearchParams(location.search).has("congestion")
+  ? (await mockRequest<{ incidents: Incident[] }>("/incidents")).incidents[0]
+  : undefined;
 const geography: GeographicRouteData = {
   coordinateSystem: "GCJ02",
   dataKind: "DEMO",
@@ -56,6 +59,26 @@ createApp({
       candidate = ref(false),
       visible = ref(true),
       refresh = ref(0);
+    const reports = ref<Incident[]>(roadReport ? [{
+      ...roadReport,
+      event_type: "ROAD_DELAY",
+      road_report: {
+        location: {
+          longitude: 120,
+          latitude: 30,
+          source: "MAP_PIN",
+          coordinate_system: "GCJ02",
+          captured_at: roadReport.reported_at,
+          accuracy_m: null,
+        },
+        congestion: {
+          start: [120, 30],
+          end: [120.008, 30.002],
+          direction: "由西向东",
+          road_name: "测试大道",
+        },
+      },
+    }] : []);
     const target = base
       .map((s, i) => ({ ...s, sequence_no: base.length - i }))
       .reverse();
@@ -87,6 +110,11 @@ createApp({
           { class: "secondary", onClick: () => refresh.value++ },
           "刷新相同路线",
         ),
+        ...(roadReport ? [h("button", {
+          onClick: () => {
+            reports.value = reports.value.map((i) => ({ ...i, status: "RESOLVED" }));
+          },
+        }, "标记异常已解决")] : []),
         h(
           "button",
           {
@@ -111,6 +139,7 @@ createApp({
         visible.value
           ? h(MapView, {
               context,
+              congestionIncidents: reports.value,
               dotsOnly: fleetOverview,
               fleetLayers: fleetOverview
                 ? [{

@@ -3,7 +3,7 @@ import type { GeographicRouteData, Stop } from "../../components/maps/types";
 import type { LngLat } from "./amapSdk";
 export type DeliveryMarker = {
   id: string;
-  kind: "warehouse" | "vehicle" | "stop";
+  kind: "warehouse" | "vehicle" | "stop" | "congestion";
   coordinates: LngLat;
   label: string;
   orderNo?: string;
@@ -14,9 +14,10 @@ export type DeliveryMarker = {
   orderNos?: string[];
   vehicleId?: string;
   simulation?: { selected: boolean };
+  delayMinutes?: number | null;
 };
 export type DeliveryLayer = {
-  role: "current" | "original" | "candidate";
+  role: "current" | "original" | "candidate" | "congestion";
   coordinates: LngLat[];
   geometryKind?: "ROAD" | "SCHEMATIC";
   snapSchematicRoute?: boolean;

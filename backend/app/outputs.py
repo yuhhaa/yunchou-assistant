@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import JsonValue
+from pydantic import Field, JsonValue
 
 from app.platform import NextAction, RunResult
 from app.schemas import (
@@ -100,6 +100,57 @@ class QueuedOutput(StrictModel):
     job_status: Literal["QUEUED"]
     incident_id: Identifier
     poll_after_seconds: Literal[2]
+
+
+class FleetDecisionQueuedOutput(StrictModel):
+    job_id: Identifier
+    job_type: Literal["FLEET_DECISION"]
+    job_status: Literal["QUEUED", "RUNNING"]
+    incident_id: Identifier
+    poll_after_seconds: Literal[2]
+
+
+class FleetDecisionRoute(StrictModel):
+    vehicle_id: Identifier
+    order_nos: list[Identifier]
+    original_order_nos: list[Identifier]
+    total_delay_minutes: int
+    high_priority_delay_minutes: int
+    late_order_count: int
+    distance_m: int
+    road_strategy: Literal["WAIT", "DETOUR", "RESEQUENCE"] | None
+
+
+class FleetDecisionResult(StrictModel):
+    status: Literal["RECOMMENDED", "NO_FEASIBLE_ROUTE"]
+    routes: list[FleetDecisionRoute]
+    valid_until: Timestamp | None = None
+    routing_source: str | None = None
+    total_delay_minutes: int | None = None
+    high_priority_delay_minutes: int | None = None
+    total_distance_m: int | None = None
+    road_geometry: list[list[tuple[float, float]]] | None = None
+    blocked_vehicle_ids: list[Identifier] = Field(default_factory=list)
+
+
+class FleetDecisionStatus(StrictModel):
+    job_id: Identifier
+    trigger: Literal["DISPATCHER_REQUEST", "DISPATCHER_OFFLINE", "UNATTENDED_TIMEOUT"]
+    status: Literal["QUEUED", "RUNNING", "RECOMMENDED", "NO_FEASIBLE_ROUTE", "FAILED", "STALE"]
+    created_at: Timestamp
+    valid_until: Timestamp | None
+    error: str | None
+    routes: list[FleetDecisionRoute] = Field(default_factory=list)
+    routing_source: str | None = None
+    total_delay_minutes: int | None = None
+    high_priority_delay_minutes: int | None = None
+    total_distance_m: int | None = None
+    road_geometry: list[list[tuple[float, float]]] | None = None
+    blocked_vehicle_ids: list[Identifier] = Field(default_factory=list)
+
+
+class FleetDecisionOutput(StrictModel):
+    decision: FleetDecisionStatus | None
 
 
 class ChatQueuedOutput(StrictModel):
@@ -457,10 +508,19 @@ class StatusOutput(ToolStatusOutput):
 
 class JobOutput(StrictModel):
     job_id: Identifier
-    job_type: Literal["CHAT", "IMPACT_ANALYSIS", "PLAN_GENERATION", "MAP_ROUTING"]
+    job_type: Literal["CHAT", "IMPACT_ANALYSIS", "PLAN_GENERATION", "MAP_ROUTING", "FLEET_DECISION"]
     job_status: JobStatus
-    result_kind: Literal["CHAT", "IMPACT_ANALYSIS", "PLAN_GENERATION", "MAP_ROUTING"]
-    result: RunResult | AnalysisOutput | GenerationOutput | MapRoutingOutput | None
+    result_kind: Literal[
+        "CHAT", "IMPACT_ANALYSIS", "PLAN_GENERATION", "MAP_ROUTING", "FLEET_DECISION"
+    ]
+    result: (
+        RunResult
+        | AnalysisOutput
+        | GenerationOutput
+        | MapRoutingOutput
+        | FleetDecisionResult
+        | None
+    )
     error: ErrorDetail | None
     poll_after_seconds: Literal[2, 5]
     followup_job_id: Identifier | None = None

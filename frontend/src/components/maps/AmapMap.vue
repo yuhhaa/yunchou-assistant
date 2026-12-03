@@ -171,7 +171,9 @@ function update() {
       bubble: false,
       content,
       zIndex:
-        point.simulation
+        point.kind === "congestion"
+          ? 145
+          : point.simulation
           ? 155
           : point.orderNo === props.selectedOrder
           ? 150
@@ -190,7 +192,7 @@ function update() {
         });
       show(point, false);
     };
-    if (point.simulation) {
+    if (point.simulation || point.kind === "congestion") {
       content.addEventListener("click", (event) => {
         event.stopPropagation();
         select();

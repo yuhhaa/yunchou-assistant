@@ -5,7 +5,7 @@ import type { LngLat } from "../../services/maps/amapSdk";
 import type { MapModel } from "../../services/maps/mapDataAdapter";
 import AmapMap from "./AmapMap.vue";
 
-const props = defineProps<{ initial?: Schema["RoadReport"] | null }>();
+const props = defineProps<{ initial?: Schema["RoadReport"] | null; simulation?: boolean }>();
 const report = defineModel<Schema["RoadReport"] | null>({ required: true });
 const location = ref<Schema["RoadLocation"]>();
 const roadName = ref(props.initial?.congestion.road_name || "");
@@ -175,7 +175,8 @@ onUnmounted(() => {
 <template>
   <fieldset class="road-fields">
     <legend>车辆位置与拥堵路段</legend>
-    <p>
+    <p v-if="simulation">先选择模拟车辆位置，再沿行驶方向标注拥堵起点和终点。</p>
+    <p v-else>
       先确认车辆所在点，再选择拥堵起终点。地图上的配送节点不是实时定位；电脑定位可能是电脑所在位置，请核对是否与车辆一致。
     </p>
     <p v-if="initial">
@@ -199,6 +200,7 @@ onUnmounted(() => {
     </div>
     <div class="button-row">
       <button
+        v-if="!simulation"
         type="button"
         class="secondary"
         :disabled="locating"
@@ -268,9 +270,14 @@ onUnmounted(() => {
 <style scoped>
 .road-fields {
   min-width: 0;
+  margin-inline: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px;
+}
+.road-fields .form-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 .road-fields .button-row {
   flex-wrap: wrap;
@@ -281,7 +288,15 @@ onUnmounted(() => {
 }
 .road-pick-map {
   position: relative;
-  height: 260px;
+  height: clamp(360px, 47dvh, 520px);
   margin-top: 8px;
+}
+@media (max-width: 680px) {
+  .road-fields {
+    padding-inline: 8px;
+  }
+  .road-pick-map {
+    height: clamp(305px, 45dvh, 450px);
+  }
 }
 </style>

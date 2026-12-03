@@ -51,7 +51,10 @@ def current_plan(session, plan):
 
 def job_data(session, actor, job_id, *, tool=False):
     job = get(session, m.Job, job_id, actor)
-    if job.user_id != actor.user_id:
+    if job.job_type == "FLEET_DECISION":
+        if tool or actor.role != "DISPATCHER":
+            fail("NOT_FOUND", status=404)
+    elif job.user_id != actor.user_id:
         fail("NOT_FOUND", status=404)
     if tool and (job.job_type == "CHAT" or job.input.get("road_recovery")):
         fail("NOT_FOUND", status=404)
@@ -257,6 +260,8 @@ def incident_workspace(session, actor, incident_id):
 _TIMELINE_LABELS = {
     "upsert_incident": ("REPORTED", "异常登记"),
     "verify_window": ("VERIFIED", "收货时间核实"),
+    "fleet_decision_queued": ("FLEET_DECISION", "车队规划已排队"),
+    "fleet_decision_completed": ("FLEET_DECISION", "车队规划已计算"),
     "manual_handoff": ("MANUAL_HANDOFF", "转人工"),
     "reopen_manual_incident": ("REOPENED", "重新进入处置"),
     "approve_plan": ("APPROVED", "调度审批"),

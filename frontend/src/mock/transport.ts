@@ -1,5 +1,8 @@
 import wuhanFleet from "./data/wuhan-fleet-map.json" with { type: "json" };
 import { ApiError } from "../api/client";
+import { demoLocations } from "../components/maps/demo-geography";
+import { planDemoFleet } from "./fleetDecision";
+import { canUpdateRoadReport } from "../services/maps/congestion";
 import type {
   Context,
   Incident,
@@ -101,14 +104,23 @@ let analyses: Analysis[] = [];
 let plans: Plan[] = [];
 let serial = 0;
 const jobs = new Map<string, unknown>();
-const conversations = new Map<
-  string,
-  {
-    stage: "draft" | "registered" | "planned";
-    orderNo?: string;
-    incidentId?: string;
-  }
->();
+const fleetDecisions = new Map<string, {
+  signature: string;
+  decision: Schema["FleetDecisionStatus"];
+}>();
+const wuhanPoints = new Map(
+  wuhanFleet.points.map((point) => [point.node_id, [point.longitude, point.latitude] as const]),
+);
+const legacyPoints = new Map(
+  Object.entries(demoLocations).map(([node, point]) => [node, point.coordinates] as const),
+);
+type DemoConversation = {
+  stage: "draft" | "registered" | "planned";
+  orderNo?: string;
+  incidentId?: string;
+  awaitingDelay?: boolean;
+};
+const conversations = new Map<string, DemoConversation>();
 const initialContext = structuredClone(context);
 const initialIncidents = structuredClone(incidents);
 let fixtureScenario: "legacy" | "wuhan" = "legacy",
@@ -123,6 +135,7 @@ export function resetFixtures() {
   plans = [];
   serial = 0;
   jobs.clear();
+  fleetDecisions.clear();
   conversations.clear();
 }
 export function configureDemoScenario(
@@ -243,6 +256,28 @@ function localDemoMap(path: string): Schema["DemoMapOutput"] {
   return result;
 }
 
+function demoDelayMinutes(text: string, awaitingDelay: boolean) {
+  const message = text.normalize("NFKC").trim();
+  if (/不确定|不知道|小时|半分钟|负|[-−]\s*\d|\d\s*(?:到|至|~|—)\s*\d|提前|早到/.test(message))
+    return undefined;
+  const bare = awaitingDelay && /^([0-9]{1,4})\s*[。.!！]?$/.exec(message);
+  const marked = [...message.matchAll(/(?<![\d.])([0-9]{1,4})\s*分钟/g)];
+  const value = bare ? Number(bare[1]) : marked.length === 1 ? Number(marked[0]![1]) : NaN;
+  return value >= 0 && value <= 1440 ? value : undefined;
+}
+
+function invalidateDemoIncident(incident: Incident) {
+  incident.incident_version++;
+  incident.status = "READY_FOR_ANALYSIS";
+  incident.can_analyze = true;
+  incident.next_action = "ANALYZE_IMPACT";
+  for (const item of analyses)
+    if (item.incident_id === incident.incident_id) item.analysis_status = "STALE";
+  for (const plan of plans)
+    if (plan.incident_id === incident.incident_id && plan.status === "PENDING_APPROVAL")
+      plan.status = "STALE";
+}
+
 function analysis(incident: Incident): Analysis {
   return {
     analysis_id: "ANA_DEMO_" + ++serial,
@@ -355,12 +390,62 @@ function candidates(inc: Incident, a: Analysis): Schema["GenerationOutput"] {
   };
 }
 export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
-  const b = body as Record<string, any> | undefined;
+  // Match the API's JSON boundary so nested Vue proxies never enter fixture state.
+  const b = body === undefined ? undefined : (JSON.parse(JSON.stringify(body)) as Record<string, any>);
   let result: unknown;
   const inc =
     incidents.find(
       (i) => i.incident_id === (b?.incident_id || path.split("/")[2]),
     ) || incidents[0]!;
+  if (path === "/incidents" && b?.mode === "UPDATE") {
+    const existing = incidents.find((item) => item.incident_id === b.incident_id);
+    if (!existing || (fixtureRole === "DRIVER" && existing.vehicle_id !== "V01"))
+      throw new ApiError("找不到该异常。", 404, "NOT_FOUND");
+    if (existing.incident_version !== b.expected_incident_version)
+      throw new ApiError("异常版本已更新，请刷新。", 409, "STALE_INCIDENT");
+    if (!b.road_report || !canUpdateRoadReport(existing))
+      throw new ApiError("当前异常暂不能补充道路信息。", 409, "INCIDENT_NOT_READY");
+    existing.road_report = b.road_report;
+    invalidateDemoIncident(existing);
+    return structuredClone(existing) as T;
+  }
+  if (path.endsWith("/fleet-decision")) {
+    if (fixtureRole !== "DISPATCHER")
+      throw new ApiError("此操作需要调度员权限。", 403, "FORBIDDEN");
+    if (inc.incident_id !== path.split("/")[2])
+      throw new ApiError("找不到该异常。", 404, "NOT_FOUND");
+    const signature = JSON.stringify([
+      inc.incident_version, inc.status, context.vehicles, context.route_stops,
+    ]);
+    if (!b) {
+      const saved = fleetDecisions.get(inc.incident_id);
+      const decision = saved?.decision;
+      const expired = decision?.valid_until && Date.parse(decision.valid_until) <= Date.now();
+      const status = saved?.signature !== signature || expired ? "STALE" : decision?.status;
+      return structuredClone({ decision: decision ? { ...decision, status } : null }) as T;
+    }
+    if (b.expected_incident_version !== inc.incident_version)
+      throw new ApiError("异常版本已更新。", 409, "STALE_INCIDENT");
+    if (inc.event_type !== "ROAD_DELAY" || (!inc.can_analyze && inc.status !== "MANUAL_REVIEW"))
+      throw new ApiError("当前事件不支持车队规划。", 409, "INCIDENT_NOT_READY");
+    const result = planDemoFleet(context, inc, fixtureScenario === "wuhan" ? wuhanPoints : legacyPoints);
+    const jobId = "JOB_DEMO_" + ++serial;
+    fleetDecisions.set(inc.incident_id, {
+      signature,
+      decision: {
+        ...result, job_id: jobId, trigger: "DISPATCHER_REQUEST",
+        created_at: new Date().toISOString(), valid_until: result.valid_until ?? null, error: null,
+      },
+    });
+    jobs.set(jobId, {
+      job_id: jobId, job_type: "FLEET_DECISION", job_status: "SUCCEEDED",
+      result_kind: "FLEET_DECISION", result, error: null, poll_after_seconds: 2,
+    });
+    return {
+      job_id: jobId, job_type: "FLEET_DECISION", job_status: "QUEUED",
+      incident_id: inc.incident_id, poll_after_seconds: 2,
+    } as T;
+  }
   if (path.startsWith("/map/demo"))
     return structuredClone(localDemoMap(path)) as T;
   if (path === "/map")
@@ -474,13 +559,10 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
       job_type = "PLAN_GENERATION";
     } else {
       const conversation = b?.conversation_id || "CONV_DEMO_" + ++serial;
-      const draft: {
-        stage: "draft" | "registered" | "planned";
-        orderNo?: string;
-        incidentId?: string;
-      } = conversations.get(conversation) || {
-        stage: "draft" as const,
+      const draft: DemoConversation = conversations.get(conversation) || {
+        stage: "draft",
         orderNo: b?.selected_order_no,
+        incidentId: b?.incident_id,
       };
       const createJob = (kind: string, value: unknown) => {
         const child = "JOB_DEMO_" + ++serial;
@@ -496,37 +578,45 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
         return child;
       };
       if (draft.stage === "draft") {
-        const minutes = String(b?.message || "").match(/(\d+)\s*分钟/);
-        if (!minutes)
+        const minutes = demoDelayMinutes(String(b?.message || ""), !!draft.awaitingDelay);
+        if (minutes === undefined) {
+          draft.awaitingDelay = true;
           data = {
-            reply:
-              "独立演示助手：请问预计延误多少分钟？这是本地规则补问示例，不是真实模型调用。",
+            reply: "请问预计延误多少分钟？",
             business_state: "NEEDS_INFO",
-            incident_id: null,
+            incident_id: draft.incidentId || null,
             job_ids: [],
             plan_ids: [],
             next_action: "ASK_USER",
             evidence_refs: [],
           };
-        else {
-          const saved = {
-            ...inc,
+        } else {
+          const linked = draft.incidentId && incidents.find((item) => item.incident_id === draft.incidentId);
+          if (draft.incidentId && (!linked || (fixtureRole === "DRIVER" && linked.vehicle_id !== "V01")))
+            throw new ApiError("找不到该异常。", 404, "NOT_FOUND");
+          if (linked && !canUpdateRoadReport(linked))
+            throw new ApiError("当前异常暂不能修改预计延误。", 409, "INCIDENT_NOT_READY");
+          const order = context.orders.find((item) => item.order_no === draft.orderNo);
+          const saved: Incident = linked || {
+            ...initialIncidents[0]!,
             incident_id: "INC_DEMO_" + ++serial,
-            incident_version: 1,
+            vehicle_id: order?.assigned_vehicle_id || "V01",
             order_no: draft.orderNo || null,
-            delay_minutes: Number(minutes[1]),
-            description: "独立演示：道路拥堵，预计延误" + minutes[1] + "分钟。",
-            status: "READY_FOR_ANALYSIS",
-            next_action: "ANALYZE_IMPACT" as const,
+            delay_minutes: minutes,
+            description: "道路拥堵，预计延误 " + minutes + " 分钟。",
           };
-          incidents.unshift(saved);
+          if (!linked) incidents.unshift(saved);
+          else if (saved.delay_minutes !== minutes) {
+            saved.delay_minutes = minutes;
+            invalidateDemoIncident(saved);
+          }
           draft.incidentId = saved.incident_id;
           draft.stage = "registered";
+          draft.awaitingDelay = false;
           const computed = analysis(saved);
           analyses.push(computed);
           data = {
-            reply:
-              "演示业务已登记异常，关联影响分析任务已受理；请查看计算结果后主动继续。",
+            reply: (linked ? "收到" : "异常已登记") + "，预计延误 " + minutes + " 分钟。正在分析配送影响。",
             business_state: "PROCESSING",
             incident_id: saved.incident_id,
             job_ids: [createJob("IMPACT_ANALYSIS", computed)],
@@ -543,7 +633,7 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
         const generated = candidates(saved, a);
         draft.stage = "planned";
         data = {
-          reply: "演示候选计算已受理。完成后请查看方案，由调度员决定是否批准。",
+          reply: "正在生成恢复候选。",
           business_state: "PROCESSING",
           incident_id: saved.incident_id,
           job_ids: [createJob("PLAN_GENERATION", generated)],
@@ -553,7 +643,7 @@ export async function mockRequest<T>(path: string, body?: unknown): Promise<T> {
         };
       } else {
         data = {
-          reply: "演示恢复方案等待调度员批准；本轮聊天完成不代表方案已经生效。",
+          reply: "恢复方案正在等待调度员审批。",
           business_state: "WAITING_APPROVAL",
           incident_id: draft.incidentId,
           job_ids: [],

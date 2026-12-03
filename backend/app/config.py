@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     tool_read_seconds: int = 10
     connection_timeout_seconds: int = 3
     maintenance_interval_seconds: int = 2
+    fleet_decision_enabled: bool = False
+    fleet_decision_offline_seconds: int = Field(default=45, ge=15, le=240)
+    fleet_decision_unattended_seconds: int = Field(default=120, ge=30, le=240)
     auto_approval_enabled: bool = False
     auto_approval_max_changed_orders: int = Field(default=2, ge=1, le=20)
     auto_approval_max_delay_minutes: int = Field(default=30, ge=0, le=1440)

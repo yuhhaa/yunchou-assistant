@@ -65,6 +65,13 @@ test("协作空状态草稿不自动发送，对话后空状态退出", async ({
   await page.getByRole("button", { name: "司机演示", exact: true }).click();
   await page.getByRole("button", { name: "打开智能助手", exact: true }).click();
   await expect(page.locator(".assistant-empty")).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "事件协同" });
+  await panel.getByRole("button", { name: "关联当前异常", exact: true }).click();
+  await expect(panel.locator(".ai-runtime-status")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "打开现场位置与拥堵路段" })).toBeVisible();
+  const scope = (await panel.getByLabel("关联订单").boundingBox())!;
+  const feed = (await panel.locator(".chat-feed").boundingBox())!;
+  expect(scope.y + scope.height).toBeLessThan(feed.y);
   await expect(page.locator(".ascii-signal")).toHaveCount(0);
   await page.getByRole("button", { name: "道路拥堵", exact: true }).click();
   await expect(page.getByLabel("发送给智能助手")).toHaveValue(
@@ -78,6 +85,27 @@ test("协作空状态草稿不自动发送，对话后空状态退出", async ({
   await expect(page.locator(".chat-business-result")).toContainText(
     "等待补充信息",
   );
+  await panel.getByLabel("发送给智能助手").fill("20");
+  await panel.getByRole("button", { name: "发送消息", exact: true }).click();
+  await expect(panel.locator(".chat-message.assistant").last()).toContainText("20 分钟");
+  await expect(panel.locator(".chat-confirmed-facts")).toContainText("INC_DEMO_01");
+  await expect(panel.getByText("请问预计延误多少分钟？", { exact: true })).toHaveCount(1);
+  await panel.getByRole("button", { name: "关闭助手", exact: true }).click();
+  await expect(page.locator(".driver-incident")).toHaveCount(1);
+});
+
+test("武汉司机在协同面板可直接打开关联事件的拥堵标注", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "司机演示", exact: true }).click();
+  await page.getByRole("button", { name: "打开智能助手", exact: true }).click();
+  const panel = page.getByRole("complementary", { name: "事件协同" });
+  await panel.getByRole("button", { name: "关联当前异常" }).click();
+  await expect(panel.getByText("已关联 · 道路延误 · V01")).toBeVisible();
+  await panel.getByRole("button", { name: "打开现场位置与拥堵路段" }).click();
+  const report = page.getByRole("dialog", { name: "补充现场信息" });
+  await expect(report.getByRole("group", { name: "车辆位置与拥堵路段" })).toBeVisible();
+  await expect(report.getByRole("button", { name: "保存现场信息" })).toBeDisabled();
 });
 for (const width of [1600, 1440, 1280, 768, 390])
   test(`设计升级${width}px：状态带、流程、风险条与地图保持可用`, async ({

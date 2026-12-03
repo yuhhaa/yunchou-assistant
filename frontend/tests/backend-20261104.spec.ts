@@ -457,9 +457,9 @@ test("历史列表恢复与分页后沿用conversation_id，不重放旧计算",
   });
   await page.getByRole("button", { name: "打开智能助手" }).click();
   await page.getByRole("button", { name: "历史会话", exact: true }).click();
-  await page.getByRole("button", { name: /SAVED_CONV/ }).click();
-  await expect(page.getByText("活动轮次尚未读取")).toBeVisible();
-  await page.getByRole("button", { name: "加载更多消息" }).click();
+  await page.getByRole("region", { name: "历史会话列表" }).getByRole("button", { name: /O001/ }).click();
+  await expect(page.getByText("请先加载活动轮次，再发送消息。")).toBeVisible();
+  await page.getByRole("button", { name: "加载更早的消息" }).click();
   await expect(page.locator(".chat-message")).toHaveCount(4);
   await page.getByLabel("发送给智能助手").fill("继续补充");
   await page.getByRole("button", { name: "发送消息" }).click();
@@ -601,7 +601,7 @@ test("离开历史读取或新会话后迟到响应不能恢复旧上下文", as
   });
   await page.getByRole("button", { name: "打开智能助手" }).click();
   await page.getByRole("button", { name: "历史会话", exact: true }).click();
-  await page.getByRole("button", { name: /DELAYED_CONV/ }).click();
+  await page.getByRole("region", { name: "历史会话列表" }).getByRole("button", { name: /O001/ }).click();
   await expect.poll(() => started).toBe(true);
   await page.getByRole("button", { name: "新会话", exact: true }).click();
   await page.waitForTimeout(550);
@@ -665,7 +665,7 @@ test("历史活动作业不自动轮询，主动恢复后正确更新本轮结�
   });
   await page.getByRole("button", { name: "打开智能助手" }).click();
   await page.getByRole("button", { name: "历史会话", exact: true }).click();
-  await page.getByRole("button", { name: /PENDING_CONV/ }).click();
+  await page.getByRole("region", { name: "历史会话列表" }).getByRole("button", { name: /O001/ }).click();
   await expect(
     page.getByRole("button", { name: "恢复本轮查询", exact: true }),
   ).toBeVisible();

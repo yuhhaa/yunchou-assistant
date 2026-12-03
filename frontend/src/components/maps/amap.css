@@ -107,6 +107,20 @@
 .amap-workspace.is-picking .amap-host {
   cursor: crosshair;
 }
+.amap-congestion-marker {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff1ee;
+  border-radius: 50%;
+  background: #b9372f;
+  color: white;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px #54241c60;
+}
+
 .amap-delivery-marker {
   background: transparent;
   color: var(--forest);

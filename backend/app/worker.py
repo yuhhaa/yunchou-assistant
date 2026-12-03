@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 def publish(kind, job_id):
     task = "fleet.chat" if kind == "CHAT" else "fleet.compute"
-    if kind not in {"CHAT", "IMPACT_ANALYSIS", "PLAN_GENERATION", "MAP_ROUTING"}:
+    if kind not in {"CHAT", "IMPACT_ANALYSIS", "PLAN_GENERATION", "MAP_ROUTING", "FLEET_DECISION"}:
         raise ValueError("Unsupported job type")
     celery.send_task(task, args=[job_id], queue="chat" if kind == "CHAT" else "compute")
 

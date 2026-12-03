@@ -1,6 +1,7 @@
 """Conservative conversation hints. Never authorizes actions or invents business facts."""
 
 import re
+from unicodedata import normalize
 
 ROAD = re.compile(r"堵车|拥堵|延误|推迟|预计晚|晚到|晚点|延时|延迟")
 OTHER = re.compile(r"收货.*(?:时间|窗口)|收货窗口|车辆故障|车坏|爆胎|抛锚")
@@ -9,6 +10,7 @@ RESET = re.compile(
 )
 UNCERTAIN = re.compile(r"不确定|不知道|说不准|还不清楚|时间待确认")
 MINUTES = re.compile(r"(?<![\d.\-负])([0-9]{1,4})\s*分钟")
+BARE_MINUTES = re.compile(r"\s*([0-9]{1,4})\s*[。.!！]?\s*")
 QUERY = re.compile(
     r"查询|查看|查一下|查查|看一下|看看|处理到哪|(?:处理|恢复|审批|计算)的?(?:进度|状态)|进度怎么样"
 )
@@ -53,6 +55,9 @@ def conversation_hint(text, history=()):
                 delay = None
             elif len(estimates) == 1:
                 value = int(estimates[0])
+                delay = value if 0 <= value <= 1440 else None
+            elif delay is None and (answer := BARE_MINUTES.fullmatch(normalize("NFKC", message))):
+                value = int(answer[1])
                 delay = value if 0 <= value <= 1440 else None
     if road:
         if delay is None:

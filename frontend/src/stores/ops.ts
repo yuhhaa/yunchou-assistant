@@ -432,6 +432,13 @@ export const useOps = defineStore("ops", () => {
         data.plans[0]?.plan_id ||
         "";
   }
+
+  async function syncDispatcherIncidents() {
+    const run = epoch;
+    const { incidents: updated } = await call<{ incidents: Incident[] }>("/incidents");
+    if (run !== epoch || busy.value) return;
+    incidents.value = updated;
+  }
   async function write<T>(path: string, body: unknown): Promise<T> {
     if (pending.value)
       throw Error("上次写入结果尚未确认，请先使用“恢复查询”核实。");
@@ -603,7 +610,9 @@ export const useOps = defineStore("ops", () => {
               if (!isMapRoutingResult(data.result))
                 throw Error("地图路由结果类型不匹配");
               mapRouting.value = data.result as Schema["MapRoutingOutput"];
-            } else throw Error("未知的任务结果类型，不能作为聊天结果处理。");
+            } else if (data.result_kind !== "FLEET_DECISION") {
+              throw Error("未知的任务结果类型，不能作为聊天结果处理。");
+            }
             if (data.followup_job_id && !visited.has(data.followup_job_id)) {
               addTask({ ...owner, jobId: data.followup_job_id });
               queue.push(data.followup_job_id);
@@ -763,6 +772,15 @@ export const useOps = defineStore("ops", () => {
       const result = await write<Schema["QueuedOutput"]>(
         "/incidents/" + id(inc.incident_id) + "/road-recovery",
         { expected_incident_version: inc.incident_version },
+      );
+      await poll(result.job_id);
+    });
+  }
+  async function generateFleetDecision(incident: Incident) {
+    await guard(async () => {
+      const result = await write<Schema["FleetDecisionQueuedOutput"]>(
+        "/incidents/" + id(incident.incident_id) + "/fleet-decision",
+        { expected_incident_version: incident.incident_version },
       );
       await poll(result.job_id);
     });
@@ -1100,12 +1118,14 @@ export const useOps = defineStore("ops", () => {
     logout,
     guard,
     refresh,
+    syncDispatcherIncidents,
     openIncident,
     recover,
     retryPending,
     analyze,
     generate,
     generateRoadRecovery,
+    generateFleetDecision,
     planAction,
     report,
     chat,

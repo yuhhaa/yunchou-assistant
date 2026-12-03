@@ -7,6 +7,96 @@ import { mockRequest, resetFixtures } from "../src/mock/transport";
 import type { Context } from "../src/api/types";
 import type { GeographicRouteData } from "../src/components/maps/types";
 
+test("武汉司机样例标注拥堵后调度员地图可见", async ({ page }) => {
+  await page.route("**/_AMapService/_status", (route) =>
+    route.fulfill({ json: { configured: true } }),
+  );
+  await page.route("https://webapi.amap.com/maps?**", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: readFileSync("tests/fixtures/amap-sdk-stub.js", "utf8"),
+    }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "司机演示", exact: true }).click();
+  await page.getByRole("button", { name: "上报配送异常", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "上报配送异常" });
+  await expect(form.getByRole("button", { name: "添加现场位置与拥堵路段" })).toBeVisible();
+  await form.getByRole("button", { name: "添加现场位置与拥堵路段" }).click();
+  const mapFrame = form.locator(".road-pick-map");
+  const desktopMap = (await mapFrame.boundingBox())!;
+  const delayField = (await form.getByLabel("预计延误（分钟）").boundingBox())!;
+  expect(desktopMap.width).toBeGreaterThan(590);
+  expect(desktopMap.height).toBeGreaterThan(380);
+  expect(desktopMap.x).toBeGreaterThan(delayField.x + delayField.width);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileMap = (await mapFrame.boundingBox())!;
+  expect(mobileMap.width).toBeGreaterThan(310);
+  expect(mobileMap.height).toBeGreaterThan(300);
+  expect(mobileMap.x + mobileMap.width).toBeLessThan(390);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  await form.getByLabel("预计延误（分钟）").fill("18");
+  await form.getByLabel("现场描述").fill("样例车辆前方道路拥堵。");
+  await form.getByLabel("道路名称").fill("测试汉口路");
+  await form.getByLabel("行驶方向").fill("由北向南");
+  await expect(form.locator(".amap-workspace")).toHaveAttribute("data-sdk-ready", "true");
+  const map = form.locator(".amap-host");
+  for (const point of [[114.30, 30.59], [114.301, 30.589], [114.301, 30.585]]) {
+    await map.evaluate((host, coordinates) =>
+      host.dispatchEvent(new CustomEvent("test-map-pick", { detail: coordinates })),
+    point);
+  }
+  await form.getByRole("button", { name: "提交异常", exact: true }).click();
+  await expect(page.locator(".feedback.notice")).toContainText("异常已登记");
+  await page.getByTitle("退出登录").click();
+  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "调度员演示", exact: true }).click();
+  const marker = page.getByRole("button", { name: "上报拥堵 测试汉口路 · 由北向南" });
+  await expect(marker).toBeVisible();
+  await marker.click();
+  await expect(page.locator(".amap-delivery-info")).toContainText("预计延误 18 分钟");
+  await page.getByRole("link", { name: "异常工作台", exact: true }).click();
+  await expect(page.getByRole("button", { name: "执行影响分析" })).toBeEnabled();
+  await page.getByRole("button", { name: "协同处理此异常", exact: true }).click();
+  await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "补充现场信息" });
+  await expect(edit.getByLabel("道路名称")).toHaveValue("测试汉口路");
+  await edit.getByLabel("道路名称").fill("测试更新路段");
+  await expect(edit.locator(".amap-workspace")).toHaveAttribute("data-sdk-ready", "true");
+  await edit.locator(".amap-host").evaluate((host) =>
+    host.dispatchEvent(new CustomEvent("test-map-pick", { detail: [114.30, 30.59] })),
+  );
+  await edit.getByRole("button", { name: "保存现场信息", exact: true }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "上报拥堵 测试更新路段 · 由北向南" })).toBeVisible();
+  await expect(marker).toHaveCount(0);
+});
+
+test("地图显示司机确认的拥堵路段并在事件解决后移除", async ({ page }) => {
+  await page.route("https://webapi.amap.com/maps?**", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: readFileSync("tests/fixtures/amap-sdk-stub.js", "utf8"),
+    }),
+  );
+  await page.goto("/tests/fixtures/map-harness.html?congestion");
+  const marker = page.getByRole("button", { name: "上报拥堵 测试大道 · 由西向东" });
+  await expect(marker).toBeVisible();
+  const path = await page.evaluate(() =>
+    (window as any).__amapTest.lines.find(
+      (line: any) => line.strokeColor === "#e0473d" && line.showDir,
+    )?.path,
+  );
+  expect(path).toEqual([[120, 30], [120.008, 30.002]]);
+  await marker.click();
+  await expect(page.locator(".amap-delivery-info")).toContainText("司机上报");
+  await page.getByRole("button", { name: "标记异常已解决" }).click();
+  await expect(marker).toHaveCount(0);
+});
+
 test("官方 Loader 单次加载，地图更新不重建，选择/候选/销毁正常", async ({
   page,
 }) => {

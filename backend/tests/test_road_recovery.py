@@ -126,6 +126,18 @@ def test_recovery_from_driver_location_uses_verified_detour(
         comparison["variants"][0]["order_impacts"][0]["updated_eta"]
         > comparison["variants"][1]["order_impacts"][0]["updated_eta"]
     )
+    requested.clear()
+    fleet_path = f"/incidents/{incident['incident_id']}/fleet-decision"
+    fleet_job = flow.post(fleet_path, body, "dispatcher")
+    assert fleet_job.status_code == 202, fleet_job.text
+    fleet_job_id = fleet_job.json()["data"]["job_id"]
+    assert flow.app.state.business.run_job(fleet_job_id)["job_status"] == "SUCCEEDED"
+    decision = flow.get(fleet_path, "dispatcher").json()["data"]["decision"]
+    assert decision["status"] == "RECOMMENDED" and len(decision["routes"]) == 5
+    focus = next(route for route in decision["routes"] if route["vehicle_id"] == "V01")
+    assert focus["road_strategy"] == comparison["recommended_strategy"]
+    assert (origin, True) in requested and (origin, False) in requested
+    assert decision["road_geometry"][0][0] == origin
     detour = next(p for p in workspace["plans"] if p["metrics"]["road_strategy"] == "DETOUR")
     assert not detour["changes"]
     preview = flow.get(

@@ -22,6 +22,24 @@ export function drawRouteLayers(
 ): AmapOverlay[] {
   const out: AmapOverlay[] = [];
   for (const layer of layers) {
+    if (layer.role === "congestion") {
+      out.push(new sdk.Polyline({
+        map,
+        path: layer.coordinates,
+        strokeColor: "#e0473d",
+        strokeWeight: 7,
+        strokeOpacity: 0.94,
+        isOutline: true,
+        outlineColor: "#fff1ee",
+        borderWeight: 2,
+        lineCap: "round",
+        showDir: true,
+        dirColor: "#fff",
+        zIndex: 110,
+        bubble: true,
+      }));
+      continue;
+    }
     const color = routeColor(layer);
     const original = layer.role === "original";
     const simulation = layer.simulation;

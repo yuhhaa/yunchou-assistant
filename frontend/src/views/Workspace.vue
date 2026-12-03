@@ -39,6 +39,7 @@ import RoadPlanMap from "../components/maps/RoadPlanMap.vue";
 import SimulationDispatch from "../components/maps/SimulationDispatch.vue";
 import CasePulse from "../components/design/CasePulse.vue";
 import FleetBoard from "../components/design/FleetBoard.vue";
+import FleetDecision from "../components/design/FleetDecision.vue";
 import RoadAlert from "../components/design/RoadAlert.vue";
 import ProcessLedger from "../components/design/ProcessLedger.vue";
 import IncidentTimeline from "../components/design/IncidentTimeline.vue";
@@ -50,6 +51,7 @@ import { useDeliveryMaps } from "../composables/useDeliveryMaps";
 import { useFleetRoutes } from "../composables/useFleetRoutes";
 import type { Incident, Schema } from "../api/types";
 import type { LngLat } from "../services/maps/amapSdk";
+import { canUpdateRoadReport } from "../services/maps/congestion";
 const ops = useOps(),
   route = useRoute(),
   router = useRouter();
@@ -91,6 +93,11 @@ function toggleOverviewTool(tool: "simulation" | "network") {
 const includeRoad = ref(false);
 const roadReport = ref<Schema["RoadReport"] | null>(null);
 const roadEdit = ref<Incident>();
+const wuhanDemo = computed(() => ops.mode === "demo" && ops.demoScenario === "wuhan");
+const canMarkRoad = computed(() => ops.mode === "api" || wuhanDemo.value);
+const roadPickerOpen = computed(
+  () => showReport.value && eventType.value === "ROAD_DELAY" && canMarkRoad.value && includeRoad.value,
+);
 const roadNames = {
   WAIT: "保持原顺序并等待",
   DETOUR: "原配送顺序绕行",
@@ -138,6 +145,7 @@ const resolvedHistoryCount = computed(
 const selectedStop = ref("");
 const p = computed(() => ops.selectedPlan),
   inc = computed(() => ops.workspace?.incident);
+const canCompareRoad = computed(() => ops.mode === "api" && !!inc.value?.road_report);
 const comparison = computed(() => ops.analysis?.road_comparison);
 const staleRoadLocation = computed(() => {
   const captured = inc.value?.road_report?.location.captured_at;
@@ -154,11 +162,7 @@ const reportedPosition = computed(() => {
   if (coordinates) return { coordinates, capturedAt: location.captured_at };
 });
 function canEditRoad(incident: Incident) {
-  return (
-    ops.mode === "api" &&
-    incident.event_type === "ROAD_DELAY" &&
-    !["AWAITING_ACK", "EXECUTING", "RESOLVED"].includes(incident.status)
-  );
+  return canMarkRoad.value && canUpdateRoadReport(incident);
 }
 function beginRoadEdit(incident: Incident) {
   roadReport.value = null;
@@ -460,6 +464,11 @@ function selectFleetVehicle(vehicleId: string) {
   ops.chooseVehicle(vehicleId);
   router.push("/incidents");
 }
+function openIncidentCollaboration(incidentId: string) {
+  if ((ops.chatResult?.incident_id || ops.chatIncidentId) !== incidentId)
+    ops.setChatContext("", incidentId);
+  ops.assistantOpen = true;
+}
 function beginReport() {
   vehicleId.value =
     ops.user?.vehicle_id || ops.context?.vehicles[0]?.vehicle_id || "";
@@ -494,8 +503,8 @@ watch(
       (o) => o.order_no === request.orderNo,
     );
     if (
-      !order ||
-      (ops.isDriver && order.assigned_vehicle_id !== ops.user?.vehicle_id)
+      (!order && (!wuhanDemo.value || !!request.orderNo)) ||
+      (ops.isDriver && order && order.assigned_vehicle_id !== ops.user?.vehicle_id)
     ) {
       ops.error = "请先在助手中选择本人有权限的配送订单，再打开现场上报。";
       ops.assistantOpen = true;
@@ -503,11 +512,11 @@ watch(
     }
     beginReport();
     eventType.value = "ROAD_DELAY";
-    vehicleId.value = order.assigned_vehicle_id;
-    orderNo.value = order.order_no;
+    vehicleId.value = order?.assigned_vehicle_id || vehicleId.value;
+    orderNo.value = order?.order_no || "";
     description.value = request.description;
     delay.value = null;
-    includeRoad.value = true;
+    includeRoad.value = canMarkRoad.value;
   },
   { immediate: true },
 );
@@ -570,18 +579,20 @@ watch(
     filter.value = "ALL";
   },
 );
-// Drivers must discover newly approved adjustments even when none is visible yet.
+// Keep road reports current on the dispatcher map and discover driver receipts.
 const refreshTimer = setInterval(() => {
   if (
     document.visibilityState === "visible" &&
     !ops.busy &&
     !showReport.value &&
     !dialog.value &&
-    !roadEdit.value &&
-    (ops.isDriver ||
-      ops.workspace?.plans.some((p) => p.status === "APPROVED_PENDING_ACK"))
-  )
-    ops.guard(ops.refresh);
+    !roadEdit.value
+  ) {
+    if (ops.isDriver || ops.workspace?.plans.some((p) => p.status === "APPROVED_PENDING_ACK"))
+      ops.guard(ops.refresh);
+    else if (ops.mode === "api" && ops.user)
+      void ops.syncDispatcherIncidents().catch(() => {});
+  }
 }, 10000);
 let previousFocus: HTMLElement | null = null;
 watch(
@@ -718,6 +729,7 @@ onUnmounted(() => {
               v-model:selected-order="selectedOrder"
               :risk-orders="riskOrders"
               :incident-vehicle-ids="incidentVehicleIds"
+              :congestion-incidents="ops.incidents"
               :incident-vehicle-types="incidentVehicleTypes"
               :data-mode="ops.mode"
               :compact="true"
@@ -912,6 +924,7 @@ onUnmounted(() => {
             :plan="workbenchPlan"
             :vehicle-id="validMapPlan.vehicleId"
             :area="comparison?.avoid_area"
+            :incident="inc"
           />
           <MapView
             v-else
@@ -924,6 +937,7 @@ onUnmounted(() => {
             @select-node="selectMapNode"
             :context="ops.context"
             :vehicle-id="validMapPlan?.vehicleId || mapScope"
+            :congestion-incidents="ops.incidents"
             :reported-position="
               !validMapPlan && inc?.vehicle_id === mapScope
                 ? reportedPosition
@@ -1120,6 +1134,10 @@ onUnmounted(() => {
               上报位置已过期，请重新确认位置后计算。
             </p>
           </div>
+          <FleetDecision
+            v-if="inc.event_type === 'ROAD_DELAY'"
+            :incident="inc"
+          />
           <ProcessLedger
             :now="ops.realTime"
             :incident="inc"
@@ -1162,6 +1180,13 @@ onUnmounted(() => {
           </div>
           <div class="detail-actions">
             <button
+              class="secondary full"
+              :disabled="ops.busy"
+              @click="openIncidentCollaboration(inc.incident_id)"
+            >
+              <MessageSquareText :size="16" /> 协同处理此异常
+            </button>
+            <button
               v-if="canEditRoad(inc)"
               class="secondary full"
               @click="beginRoadEdit(inc)"
@@ -1173,7 +1198,7 @@ onUnmounted(() => {
               }}
             </button>
             <button
-              v-if="inc.road_report"
+              v-if="canCompareRoad"
               class="primary full"
               :disabled="
                 ops.busy ||
@@ -1193,7 +1218,7 @@ onUnmounted(() => {
               <MessageSquareText :size="16" /> 执行影响分析
               <ArrowRight :size="16" /></button
             ><button
-              v-if="!inc.road_report"
+              v-if="!canCompareRoad"
               class="secondary full"
               :disabled="ops.busy || !ops.analysis"
               @click="runLifecycle('generate')"
@@ -2074,6 +2099,7 @@ onUnmounted(() => {
           "
           :vehicle-id="ops.user?.vehicle_id || ''"
           :area="comparison?.avoid_area"
+          :incident="inc"
         />
         <MapView
           v-else
@@ -2102,6 +2128,7 @@ onUnmounted(() => {
           :incident-vehicle-ids="incidentVehicleIds"
           :incident-vehicle-types="incidentVehicleTypes"
           :next-order="nextStop?.order_no"
+          :congestion-incidents="driverHistory"
           :data-mode="ops.mode"
           title="我的配送路线"
         />
@@ -2208,7 +2235,7 @@ onUnmounted(() => {
       <a href="#/driver"><Truck :size="20" />今日配送</a
       ><button @click="beginReport"><Plus :size="22" />异常上报</button
       ><button @click="ops.assistantOpen = true">
-        <MessageSquareText :size="20" />智能协作
+        <MessageSquareText :size="20" />事件协同
       </button>
     </nav>
   </main>
@@ -2223,6 +2250,7 @@ onUnmounted(() => {
   >
     <section
       class="modal"
+      :class="{ 'modal--road': roadEdit || roadPickerOpen }"
       role="dialog"
       aria-modal="true"
       :aria-label="
@@ -2250,6 +2278,7 @@ onUnmounted(() => {
           <RoadReportFields
             v-model="roadReport"
             :initial="roadEdit.road_report"
+            :simulation="wuhanDemo"
           />
           <button class="primary full" :disabled="ops.busy || !roadReport">
             保存现场信息
@@ -2258,117 +2287,135 @@ onUnmounted(() => {
       </template>
       <template v-else-if="showReport">
         <h2>上报配送异常</h2>
-        <p>
+        <p v-if="wuhanDemo">
+          在地图上选择车辆位置和拥堵起终点。武汉样例使用模拟数据估算路线与延误。
+        </p>
+        <p v-else>
           请填写现场事实。未提供现场位置与拥堵路段时，仅按配送快照分析延误与任务调整，不计算避让该路段的道路绕行。
         </p>
-        <form class="report-form" @submit.prevent="submitReport">
-          <label
-            >关联车辆<select
-              v-model="vehicleId"
-              required
-              :disabled="ops.isDriver"
-            >
-              <option
-                v-for="v in ops.context?.vehicles"
-                :key="v.vehicle_id"
-                :value="v.vehicle_id"
+        <form
+          class="report-form"
+          :class="{ 'report-form--with-road': roadPickerOpen }"
+          @submit.prevent="submitReport"
+        >
+          <div class="report-details">
+            <label
+              >关联车辆<select
+                v-model="vehicleId"
+                required
+                :disabled="ops.isDriver"
               >
-                {{ v.vehicle_no }} / {{ v.vehicle_id }}
-              </option>
-            </select></label
-          ><label
-            >异常类型<select v-model="eventType">
-              <option value="ROAD_DELAY">道路延误</option>
-              <option value="RECEIVING_WINDOW_CHANGE">收货时间变化</option>
-              <option value="VEHICLE_BREAKDOWN">车辆故障</option>
-            </select></label
-          ><label
-            >关联订单<select
-              v-model="orderNo"
-              :required="eventType === 'RECEIVING_WINDOW_CHANGE'"
-            >
-              <option value="">未指定订单</option>
-              <option
-                v-for="o in ops.context?.orders.filter(
-                  (o) => o.assigned_vehicle_id === vehicleId,
-                )"
-                :key="o.order_no"
-                :value="o.order_no"
+                <option
+                  v-for="v in ops.context?.vehicles"
+                  :key="v.vehicle_id"
+                  :value="v.vehicle_id"
+                >
+                  {{ v.vehicle_no }} / {{ v.vehicle_id }}
+                </option>
+              </select></label
+            ><label
+              >异常类型<select v-model="eventType">
+                <option value="ROAD_DELAY">道路延误</option>
+                <option value="RECEIVING_WINDOW_CHANGE">收货时间变化</option>
+                <option value="VEHICLE_BREAKDOWN">车辆故障</option>
+              </select></label
+            ><label
+              >关联订单<select
+                v-model="orderNo"
+                :required="eventType === 'RECEIVING_WINDOW_CHANGE'"
               >
-                {{ o.order_no }} · {{ nodeName(o.order_no) }}
-              </option>
-            </select></label
-          ><label v-if="eventType === 'ROAD_DELAY'"
-            >预计延误（分钟）<input
-              v-model.number="delay"
-              type="number"
-              min="0"
-              max="1440"
-              required
-              placeholder="请输入整数，0 也是有效值"
-          /></label>
-          <template v-if="eventType === 'ROAD_DELAY' && ops.mode === 'api'">
-            <button
-              type="button"
-              class="secondary full"
-              :aria-expanded="includeRoad"
-              @click="
-                includeRoad = !includeRoad;
-                roadReport = null;
+                <option value="">未指定订单</option>
+                <option
+                  v-for="o in ops.context?.orders.filter(
+                    (o) => o.assigned_vehicle_id === vehicleId,
+                  )"
+                  :key="o.order_no"
+                  :value="o.order_no"
+                >
+                  {{ o.order_no }} · {{ nodeName(o.order_no) }}
+                </option>
+              </select></label
+            ><label v-if="eventType === 'ROAD_DELAY'"
+              >预计延误（分钟）<input
+                v-model.number="delay"
+                type="number"
+                min="0"
+                max="1440"
+                required
+                placeholder="请输入整数，0 也是有效值"
+            /></label>
+            <template v-if="eventType === 'ROAD_DELAY' && canMarkRoad">
+              <button
+                type="button"
+                class="secondary full"
+                :aria-expanded="roadPickerOpen"
+                @click="
+                  includeRoad = !includeRoad;
+                  roadReport = null;
+                "
+              >
+                {{
+                  includeRoad ? "收起现场位置与路段" : "添加现场位置与拥堵路段"
+                }}
+              </button>
+            </template>
+            <div v-if="eventType === 'RECEIVING_WINDOW_CHANGE'" class="form-row">
+              <label
+                >新收货开始<input
+                  v-model="windowStart"
+                  type="datetime-local"
+                  required /></label
+              ><label
+                >新收货结束<input
+                  v-model="windowEnd"
+                  type="datetime-local"
+                  :min="windowStart"
+                  required
+              /></label>
+            </div>
+          </div>
+          <RoadReportFields
+            v-if="roadPickerOpen"
+            v-model="roadReport"
+            class="report-road-fields"
+            :simulation="wuhanDemo"
+          />
+          <div class="report-actions">
+            <label
+              >现场描述<textarea
+                v-model="description"
+                required
+                maxlength="1000"
+                placeholder="例如：前面堵车了，估计晚 20 分钟。"
+              /></label
+            ><small
+              >时间使用{{
+                ops.context?.clock_mode === "SIMULATION"
+                  ? "后端仿真业务时钟"
+                  : "当前时间"
+              }}。上报不等于处置完成。</small
+            ><button
+              class="primary full"
+              :disabled="
+                ops.busy ||
+                (roadPickerOpen && !roadReport)
               "
             >
-              {{
-                includeRoad ? "收起现场位置与路段" : "添加现场位置与拥堵路段"
-              }}
+              提交异常 <Send :size="16" /></button
+            ><button
+              class="quiet full"
+              type="button"
+              @click="
+                showReport = false;
+                ops.assistantOpen = true;
+              "
+            >
+              改用自然语言与助手沟通 <MessageSquareText :size="16" />
             </button>
-            <RoadReportFields v-if="includeRoad" v-model="roadReport" />
-          </template>
-          <div v-if="eventType === 'RECEIVING_WINDOW_CHANGE'" class="form-row">
-            <label
-              >新收货开始<input
-                v-model="windowStart"
-                type="datetime-local"
-                required /></label
-            ><label
-              >新收货结束<input
-                v-model="windowEnd"
-                type="datetime-local"
-                :min="windowStart"
-                required
-            /></label>
           </div>
-          <label
-            >现场描述<textarea
-              v-model="description"
-              required
-              maxlength="1000"
-              placeholder="例如：前面堵车了，估计晚 20 分钟。"
-            /></label
-          ><small
-            >时间使用{{
-              ops.context?.clock_mode === "SIMULATION"
-                ? "后端仿真业务时钟"
-                : "当前时间"
-            }}。上报不等于处置完成。</small
-          ><button
-            class="primary full"
-            :disabled="
-              ops.busy ||
-              (eventType === 'ROAD_DELAY' && includeRoad && !roadReport)
-            "
-          >
-            提交异常 <Send :size="16" /></button
-          ><button
-            class="quiet full"
-            type="button"
-            @click="
-              showReport = false;
-              ops.assistantOpen = true;
-            "
-          >
-            改用自然语言与助手沟通 <MessageSquareText :size="16" />
-          </button></form></template
-      ><template v-else>
+        </form>
+      </template>
+      <template v-else>
         <h2>
           {{
             dialog === "approve"
@@ -2440,6 +2487,41 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.modal--road {
+  width: min(100%, 1160px);
+  padding-inline: clamp(16px, 2.3vw, 32px);
+}
+
+.modal--road > p {
+  margin-bottom: 15px;
+}
+
+.report-form--with-road {
+  display: grid;
+  gap: 16px;
+}
+
+.report-actions > small {
+  display: block;
+  margin: 10px 0 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (min-width: 900px) {
+  .report-form--with-road {
+    grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: 24px;
+  }
+
+  .report-road-fields {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
 .plan-comparison-table {
   margin-block: 14px;
   padding: 16px 20px;

@@ -91,7 +91,7 @@ def report_facts(report):
 
 
 def submit(session, actor, incident_id, body, settings, operation_id):
-    from app.services import context, jobs, maps
+    from app.services import context, jobs
 
     dispatcher(actor)
     incident = incident_access(session, actor, incident_id)
@@ -100,17 +100,40 @@ def submit(session, actor, incident_id, body, settings, operation_id):
     report = incident.facts.get("road_report")
     if incident.event_type != "ROAD_DELAY" or not report:
         fail("DATA_INCOMPLETE", "需要确认车辆当前位置和拥堵路段", 422)
-    deadline = location_deadline(report["location"])
-    if not settings.amap_web_service_key.get_secret_value():
-        fail("MAP_UNCONFIGURED", "请配置后端高德 Web 服务 Key", 503)
     if incident.current_calculation_job_id:
         current = session.get(m.Job, incident.current_calculation_job_id)
         if current and current.status in {"QUEUED", "RUNNING"}:
             fail("INCIDENT_NOT_READY", "已有路线计算正在进行，请等待结果")
     baseline = context.make_context(session, actor, settings, vehicle_id=incident.vehicle_id)
     snapshot = session.get(m.Snapshot, baseline["snapshot_id"])
+    prepare_snapshot(session, actor, incident, snapshot, settings)
+    snapshot.payload = {**snapshot.payload, "routing_source": "AMAP", "missing_fields": []}
+    return jobs.submit(
+        session,
+        actor,
+        ImpactInput(
+            incident_id=incident.id,
+            expected_incident_version=incident.version,
+            snapshot_id=snapshot.id,
+        ),
+        settings,
+        operation_id,
+        "PLAN_GENERATION",
+        road=True,
+    )
+
+
+def prepare_snapshot(session, actor, incident, snapshot, settings):
+    from app.services import maps
+
+    report = incident.facts["road_report"]
+    deadline = location_deadline(report["location"])
+    if not settings.amap_web_service_key.get_secret_value():
+        fail("MAP_UNCONFIGURED", "请配置后端高德 Web 服务 Key", 503)
     pending = [
-        s for s in snapshot.payload["route_stops"] if s["status"] not in {"COMPLETED", "CANCELLED"}
+        s
+        for s in snapshot.payload["route_stops"]
+        if s["vehicle_id"] == incident.vehicle_id and s["status"] not in {"COMPLETED", "CANCELLED"}
     ]
     if not 1 <= len(pending) <= MAX_STOPS or any(s["status"] != "PENDING" for s in pending):
         fail("INVALID_INPUT", "现场绕行支持 1 至 5 个待配送站点，请先完成已到站订单", 422)
@@ -125,30 +148,15 @@ def submit(session, actor, incident_id, body, settings, operation_id):
             for n in nodes.values()
         ),
     ]
-    snapshot.valid_until = min(deadline, datetime.fromisoformat(baseline["valid_until"]))
+    snapshot.valid_until = min(deadline, datetime.fromisoformat(snapshot.payload["valid_until"]))
     snapshot.payload = {
         **snapshot.payload,
         "valid_until": iso(snapshot.valid_until),
-        "routing_source": "AMAP",
-        "missing_fields": [],
         "road_request": {
             "report": report,
             "destinations": {n.id: [n.longitude, n.latitude] for n in nodes.values()},
         },
     }
-    return jobs.submit(
-        session,
-        actor,
-        ImpactInput(
-            incident_id=incident.id,
-            expected_incident_version=incident.version,
-            snapshot_id=snapshot.id,
-        ),
-        settings,
-        operation_id,
-        "PLAN_GENERATION",
-        road=True,
-    )
 
 
 def _matrix(legs):

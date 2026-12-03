@@ -1,4 +1,5 @@
 import type { DeliveryMarker } from "../../services/maps/mapDataAdapter";
+import { time } from "../../lib/format";
 const vehicleIcon =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11v12H3z M14 9h4l3 4v4h-7 M7 17v3 M18 17v3"/></svg>';
 
@@ -24,6 +25,13 @@ export function markerContent(
 ) {
   const element = document.createElement("button");
   element.type = "button";
+  if (point.kind === "congestion") {
+    element.className = "amap-congestion-marker";
+    element.setAttribute("aria-label", `上报拥堵 ${point.label}`);
+    element.title = point.label;
+    element.textContent = "!";
+    return element;
+  }
   element.className = [
     "amap-delivery-marker",
     point.kind !== "vehicle" && "amap-location-marker",
@@ -84,7 +92,9 @@ export function infoContent(point: DeliveryMarker, preview: boolean) {
   title.textContent = point.label;
   box.append(title);
   const text = document.createElement("p");
-  text.textContent = point.orderNo
+  text.textContent = point.kind === "congestion"
+    ? ["司机上报", point.observedAt && time(point.observedAt), point.delayMinutes != null && `预计延误 ${point.delayMinutes} 分钟`].filter(Boolean).join(" · ")
+    : point.orderNo
     ? `${point.orderNo} · 停靠 ${point.sequence} · ${preview ? "方案预览，未确认生效" : "当前配送安排"}`
     : point.observedAt
       ? "最新确认位置 · " + point.observedAt

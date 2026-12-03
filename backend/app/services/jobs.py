@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app import models as m
 from app.config import Settings
 from app.errors import DomainError
+from app.services import fleet_decision
 from app.services.common import (
     Actor,
     audit,
@@ -139,18 +140,28 @@ def validate_facts(payload, job_type):
 
 
 def _inputs(session, job):
-    user = session.get(m.User, job.user_id)
-    if not user or not user.active or user.tenant_id != job.tenant_id:
-        fail("NOT_FOUND", status=404)
-    actor = Actor(user.id, user.tenant_id, user.role, user.vehicle_id)
+    fleet_job = job.job_type == fleet_decision.JOB_TYPE
+    if fleet_job and job.user_id == fleet_decision.SYSTEM:
+        actor = Actor(job.user_id, job.tenant_id, "DISPATCHER", None)
+    else:
+        user = session.get(m.User, job.user_id)
+        if not user or not user.active or user.tenant_id != job.tenant_id:
+            fail("NOT_FOUND", status=404)
+        actor = Actor(user.id, user.tenant_id, user.role, user.vehicle_id)
     incident, snapshot, analysis = calculation_inputs(session, actor, job.input)
+    if fleet_job and (
+        actor.role != "DISPATCHER"
+        or job.input["fleet_incident_versions"]
+        != fleet_decision.incident_versions(session, job.tenant_id)
+    ):
+        fail("STALE_INCIDENT", "车队异常已更新")
     if job.input.get("road_recovery") and (
         actor.role != "DISPATCHER" or incident.current_calculation_job_id != job.id
     ):
         fail("STALE_INCIDENT", "道路计算已被替换")
     if job.input.get("incident_coordination_version") != incident.coordination_version:
         fail("INCIDENT_NOT_READY", "Calculation predates human or reservation coordination")
-    if job.input.get("resource_incident_versions") != incident_fingerprint(
+    if not fleet_job and job.input.get("resource_incident_versions") != incident_fingerprint(
         session, job.tenant_id, incident.vehicle_id
     ):
         fail("STALE_INCIDENT", "Another incident changed this resource")
@@ -198,7 +209,7 @@ def run_job(job_id, *, session_factory, settings=None, worker_id=None):
             fail("NOT_FOUND", status=404)
         lock_fleet(session, initial.tenant_id)
         job = refresh_locked(session, m.Job, job_id)
-        if job.job_type not in {"IMPACT_ANALYSIS", "PLAN_GENERATION"}:
+        if job.job_type not in {"IMPACT_ANALYSIS", "PLAN_GENERATION", fleet_decision.JOB_TYPE}:
             fail("INVALID_INPUT", "Unsupported calculation job", 422)
         if job.status != "QUEUED":
             return {"job_id": job.id, "job_status": job.status}
@@ -226,7 +237,9 @@ def run_job(job_id, *, session_factory, settings=None, worker_id=None):
     # No DB session, vehicle lock, or incident lock survives this boundary.
     error, result = None, None
     try:
-        if road:
+        if kind == fleet_decision.JOB_TYPE:
+            result = fleet_decision.compute(payload, event, settings)
+        elif road:
             from app.services.road_recovery import compute
 
             result = compute(payload, event, settings)
@@ -255,7 +268,17 @@ def run_job(job_id, *, session_factory, settings=None, worker_id=None):
         except DomainError as exc:
             _failed(session, job, exc)
             return {"job_id": job.id, "job_status": "FAILED"}
-        if kind == "IMPACT_ANALYSIS":
+        if kind == fleet_decision.JOB_TYPE:
+            audit(
+                session,
+                Actor(job.user_id, job.tenant_id, "DISPATCHER", None),
+                "fleet_decision_completed",
+                "INCIDENT",
+                incident.id,
+                {"job_id": job.id, "status": result["status"], "trigger": job.input["trigger"]},
+                job.operation_id,
+            )
+        elif kind == "IMPACT_ANALYSIS":
             analysis_id = m.new_id()
             result = {
                 **result,

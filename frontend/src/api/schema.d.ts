@@ -161,6 +161,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/fleet-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Fleet Decision */
+        get: operations["get_fleet_decision_api_v1_incidents__incident_id__fleet_decision_get"];
+        put?: never;
+        /** Submit Fleet Decision */
+        post: operations["submit_fleet_decision_api_v1_incidents__incident_id__fleet_decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent-tools/incidents": {
         parameters: {
             query?: never;
@@ -1308,6 +1326,135 @@ export interface components {
             operation_id: string | null;
             meta: components["schemas"]["Meta"];
         };
+        /** FleetDecisionQueuedOutput */
+        FleetDecisionQueuedOutput: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Job Type
+             * @constant
+             */
+            job_type: "FLEET_DECISION";
+            /**
+             * Job Status
+             * @enum {string}
+             */
+            job_status: "QUEUED" | "RUNNING";
+            /** Incident Id */
+            incident_id: string;
+            /**
+             * Poll After Seconds
+             * @constant
+             */
+            poll_after_seconds: 2;
+        };
+        /** Envelope[FleetDecisionQueuedOutput] */
+        "Envelope[FleetDecisionQueuedOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["FleetDecisionQueuedOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
+        /** FleetDecisionOutput */
+        FleetDecisionOutput: {
+            decision: components["schemas"]["FleetDecisionStatus"] | null;
+        };
+        /** FleetDecisionRoute */
+        FleetDecisionRoute: {
+            /** Vehicle Id */
+            vehicle_id: string;
+            /** Order Nos */
+            order_nos: string[];
+            /** Original Order Nos */
+            original_order_nos: string[];
+            /** Total Delay Minutes */
+            total_delay_minutes: number;
+            /** High Priority Delay Minutes */
+            high_priority_delay_minutes: number;
+            /** Late Order Count */
+            late_order_count: number;
+            /** Distance M */
+            distance_m: number;
+            /** Road Strategy */
+            road_strategy: ("WAIT" | "DETOUR" | "RESEQUENCE") | null;
+        };
+        /** FleetDecisionStatus */
+        FleetDecisionStatus: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "DISPATCHER_REQUEST" | "DISPATCHER_OFFLINE" | "UNATTENDED_TIMEOUT";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "RECOMMENDED" | "NO_FEASIBLE_ROUTE" | "FAILED" | "STALE";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Error */
+            error: string | null;
+            /** Routes */
+            routes?: components["schemas"]["FleetDecisionRoute"][];
+            /**
+             * Routing Source
+             * @default null
+             */
+            routing_source: string | null;
+            /**
+             * Total Delay Minutes
+             * @default null
+             */
+            total_delay_minutes: number | null;
+            /**
+             * High Priority Delay Minutes
+             * @default null
+             */
+            high_priority_delay_minutes: number | null;
+            /**
+             * Total Distance M
+             * @default null
+             */
+            total_distance_m: number | null;
+            /**
+             * Road Geometry
+             * @default null
+             */
+            road_geometry: [
+                number,
+                number
+            ][][] | null;
+            /** Blocked Vehicle Ids */
+            blocked_vehicle_ids?: string[];
+        };
+        /** Envelope[FleetDecisionOutput] */
+        "Envelope[FleetDecisionOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["FleetDecisionOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
+        };
         /** AnalysisOutput */
         AnalysisOutput: {
             /** Analysis Id */
@@ -1756,6 +1903,51 @@ export interface components {
             operation_id: string | null;
             meta: components["schemas"]["Meta"];
         };
+        /** FleetDecisionResult */
+        FleetDecisionResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RECOMMENDED" | "NO_FEASIBLE_ROUTE";
+            /** Routes */
+            routes: components["schemas"]["FleetDecisionRoute"][];
+            /**
+             * Valid Until
+             * @default null
+             */
+            valid_until: string | null;
+            /**
+             * Routing Source
+             * @default null
+             */
+            routing_source: string | null;
+            /**
+             * Total Delay Minutes
+             * @default null
+             */
+            total_delay_minutes: number | null;
+            /**
+             * High Priority Delay Minutes
+             * @default null
+             */
+            high_priority_delay_minutes: number | null;
+            /**
+             * Total Distance M
+             * @default null
+             */
+            total_distance_m: number | null;
+            /**
+             * Road Geometry
+             * @default null
+             */
+            road_geometry: [
+                number,
+                number
+            ][][] | null;
+            /** Blocked Vehicle Ids */
+            blocked_vehicle_ids?: string[];
+        };
         /** JobOutput */
         JobOutput: {
             /** Job Id */
@@ -1764,7 +1956,7 @@ export interface components {
              * Job Type
              * @enum {string}
              */
-            job_type: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "MAP_ROUTING";
+            job_type: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "MAP_ROUTING" | "FLEET_DECISION";
             /**
              * Job Status
              * @enum {string}
@@ -1774,9 +1966,9 @@ export interface components {
              * Result Kind
              * @enum {string}
              */
-            result_kind: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "MAP_ROUTING";
+            result_kind: "CHAT" | "IMPACT_ANALYSIS" | "PLAN_GENERATION" | "MAP_ROUTING" | "FLEET_DECISION";
             /** Result */
-            result: components["schemas"]["RunResult"] | components["schemas"]["AnalysisOutput"] | components["schemas"]["GenerationOutput"] | components["schemas"]["MapRoutingOutput"] | null;
+            result: components["schemas"]["RunResult"] | components["schemas"]["AnalysisOutput"] | components["schemas"]["GenerationOutput"] | components["schemas"]["MapRoutingOutput"] | components["schemas"]["FleetDecisionResult"] | null;
             error: components["schemas"]["ErrorDetail"] | null;
             /**
              * Poll After Seconds
@@ -3570,6 +3762,243 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope[QueuedOutput]"];
+                };
+            };
+        };
+    };
+    get_fleet_decision_api_v1_incidents__incident_id__fleet_decision_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionOutput]"];
+                };
+            };
+        };
+    };
+    submit_fleet_decision_api_v1_incidents__incident_id__fleet_decision_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+                "Idempotency-Key": string;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadRecoveryInput"];
+            };
+        };
+        responses: {
+            /** @description 持久化受理；请查询任务状态。 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[FleetDecisionQueuedOutput]"];
                 };
             };
         };
