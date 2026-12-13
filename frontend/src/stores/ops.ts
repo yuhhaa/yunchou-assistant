@@ -422,7 +422,7 @@ export const useOps = defineStore("ops", () => {
       undefined,
       signal,
     );
-    if (run !== epoch) return;
+    if (run !== epoch || signal?.aborted) return;
     workspace.value = data;
     if (refreshContext) await loadContext(data.incident.vehicle_id, signal);
     if (!data.plans.some((p) => p.plan_id === selectedPlanId.value))
@@ -431,6 +431,21 @@ export const useOps = defineStore("ops", () => {
           ?.plan_id ||
         data.plans[0]?.plan_id ||
         "";
+  }
+
+  // Recovery spans the whole fleet, even when the focused vehicle has no incident.
+  async function loadRecoveryIncident(signal: AbortSignal, refreshList: boolean) {
+    if (isDriver.value || workspace.value) return;
+    if (refreshList) {
+      const run = epoch;
+      const { incidents: updated } = await call<{ incidents: Incident[] }>(
+        "/incidents", undefined, undefined, signal,
+      );
+      if (run !== epoch || signal.aborted || workspace.value) return;
+      incidents.value = updated;
+    }
+    const target = incidents.value.find((item) => item.status !== "RESOLVED") ?? incidents.value[0];
+    if (target) await openIncident(target.incident_id, true, signal);
   }
 
   async function syncDispatcherIncidents() {
@@ -1120,6 +1135,7 @@ export const useOps = defineStore("ops", () => {
     guard,
     refresh,
     syncDispatcherIncidents,
+    loadRecoveryIncident,
     openIncident,
     recover,
     retryPending,

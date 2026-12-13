@@ -2,6 +2,8 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { mockRequest, resetFixtures } from "../src/mock/transport";
 test.beforeEach(() => resetFixtures());
 type Options = {
+  hideIncidents?: boolean;
+  failWorkspace?: boolean;
   expired?: boolean;
   conflict?: boolean;
   failJob?: boolean;
@@ -61,6 +63,10 @@ async function setup(page: Page, options: Options = {}) {
       });
     if (options.unauthorized && path === "/delivery-context")
       return fail(r, 401, "UNAUTHORIZED", "登录已失效");
+    if (options.hideIncidents && path === "/incidents")
+      return r.fulfill({ json: envelope({ incidents: [] }) });
+    if (options.failWorkspace && path.endsWith("/workspace"))
+      return fail(r, 503, "UNAVAILABLE", "暂时无法读取事件");
     if (path === "/impact-analyses" && options.disconnect) {
       attempts.push({
         key: req.headers()["idempotency-key"],
@@ -108,6 +114,44 @@ async function setup(page: Page, options: Options = {}) {
   await page.getByRole("button", { name: "登录工作空间", exact: true }).click();
   return { attempts };
 }
+
+test("关注车辆无异常时，恢复方案自动载入其他车辆的异常和任务", async ({ page }) => {
+  await setup(page);
+  const vehicle = page.getByLabel("选择配送车辆");
+  await vehicle.selectOption("V02");
+  await expect(vehicle).toHaveValue("V02");
+  await page.getByRole("link", { name: "恢复方案", exact: true }).click();
+  await expect(page.getByRole("region", { name: "配送异常摘要" })).toContainText("滨江路");
+  await expect(page.getByRole("button", { name: "查看受影响订单" })).toBeEnabled();
+  await page.getByRole("link", { name: "城市总览", exact: true }).click();
+  await expect(vehicle).toHaveValue("V01");
+});
+
+test("登录后新增异常，进入恢复方案立即加载详情，失败后可重试", async ({ page }) => {
+  const options = { hideIncidents: true, failWorkspace: true };
+  await setup(page, options);
+  const plans = page.getByRole("link", { name: "恢复方案", exact: true });
+  await expect(plans).toBeVisible();
+  options.hideIncidents = false;
+  await plans.click();
+  await expect(page.getByRole("button", { name: "重新加载异常" })).toBeVisible();
+  await expect(page.getByText("还没有可处置的配送异常")).toHaveCount(0);
+  options.failWorkspace = false;
+  await page.getByRole("button", { name: "重新加载异常" }).click();
+  await expect(page.getByRole("region", { name: "配送异常摘要" })).toContainText("滨江路");
+  await expect(page.getByRole("button", { name: "查看受影响订单" })).toBeEnabled();
+});
+
+test("恢复方案初始确实为空，轮询发现首条异常后自动展示详情", async ({ page }) => {
+  const options = { hideIncidents: true };
+  await setup(page, options);
+  await page.getByRole("link", { name: "恢复方案", exact: true }).click();
+  await expect(page.getByText("还没有可处置的配送异常")).toBeVisible();
+  options.hideIncidents = false;
+  await expect(page.getByRole("region", { name: "配送异常摘要" })).toContainText("滨江路", { timeout: 15000 });
+  await expect(page.getByText("还没有可处置的配送异常")).toHaveCount(0);
+});
+
 async function analyze(page: Page) {
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
   await page.getByRole("button", { name: "查看受影响订单" }).click();

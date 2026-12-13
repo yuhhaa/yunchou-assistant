@@ -652,6 +652,34 @@ watch(
     filter.value = "ALL";
   },
 );
+const recoveryState = ref<"pending" | "loading" | "empty" | "failed">("pending");
+watch(
+  () => route.path === "/plans" && !ops.isDriver && !!ops.user,
+  (active, _, onCleanup) => {
+    if (!active) return;
+    recoveryState.value = "pending";
+    const controller = new AbortController();
+    const stop = watch(
+      () => [ops.busy, ops.incidents.length, recoveryState.value, inc.value] as const,
+      async ([busy, count, state, selected]) => {
+        // A poll can populate an initially empty list. Reuse it without a second request.
+        const firstArrival = state === "empty" && count > 0;
+        if (selected || busy || (state !== "pending" && !firstArrival)) return;
+        recoveryState.value = "loading";
+        await ops.guard(() => ops.loadRecoveryIncident(controller.signal, !firstArrival));
+        if (controller.signal.aborted) return;
+        if (inc.value) recoveryState.value = "pending";
+        else recoveryState.value = ops.error || ops.incidents.length ? "failed" : "empty";
+      },
+      { immediate: true },
+    );
+    onCleanup(() => {
+      stop();
+      controller.abort();
+    });
+  },
+  { immediate: true },
+);
 // Keep road reports current on the dispatcher map and discover driver receipts.
 const refreshTimer = setInterval(() => {
   if (
@@ -1485,9 +1513,11 @@ onUnmounted(() => {
           <p>{{ inc.description }}</p>
         </div>
         <label>切换事件<select
-          :value="inc?.incident_id"
+          :disabled="ops.busy"
+          :value="inc?.incident_id ?? ''"
           @change="choosePlanIncident(($event.target as HTMLSelectElement).value)"
         >
+          <option v-if="!inc" value="" disabled>请选择异常</option>
           <option
             v-for="i in ops.incidents"
             :key="i.incident_id"
@@ -1866,6 +1896,13 @@ onUnmounted(() => {
         </p>
       </section></template
     >
+    <section v-else-if="!inc && recoveryState !== 'empty'" class="recovery-intake" role="status">
+      <template v-if="recoveryState === 'failed'">
+        <p>配送异常加载失败，请重试。</p>
+        <button class="secondary" :disabled="ops.busy" @click="recoveryState = 'pending'">重新加载异常</button>
+      </template>
+      <p v-else>正在加载配送异常…</p>
+    </section>
     <RecoveryIntake v-else :incident="inc" :analysis="ops.analysis" :summary="orderImpactSummary" :stops="baseStops"
       :selected="selectedOrder" :busy="ops.busy" :name="nodeName"
       :empty-search="ops.generation?.solution_status === 'NO_FEASIBLE_PLAN_IN_SEARCH' && ops.generation.analysis_id === ops.analysis?.analysis_id"
