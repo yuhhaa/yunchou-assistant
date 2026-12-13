@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from app import models as m
 from app.api.dependencies import current_actor, idempotency_key, query_only
+from app.api.speech import router as speech_router
 from app.schemas import (
     ApprovalInput,
     BrowserIncidentInput,
@@ -30,6 +31,7 @@ from app.services.common import SCOPES, Actor, expires, fail
 from app.services.context import select_vehicle
 
 router = APIRouter(prefix="/api/v1")
+router.include_router(speech_router)
 actor_dependency = Depends(current_actor)
 
 

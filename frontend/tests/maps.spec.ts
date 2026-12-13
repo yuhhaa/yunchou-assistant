@@ -84,9 +84,9 @@ for (const size of [
         path: "screenshots/contest1/dispatcher-" + size.width + ".png",
         fullPage: size.width < 1024,
       });
-      await page.getByRole("button", { name: "执行影响分析" }).click();
+      await page.getByRole("button", { name: "查看受影响订单" }).click();
       await expect(page.getByText("当前有效分析")).toBeVisible();
-      await page.getByRole("button", { name: "生成恢复候选" }).click();
+      await page.getByRole("button", { name: "生成调整方案" }).click();
       if (size.width <= 680)
         await page.getByRole("button", { name: "展开导航" }).click();
       await page.getByRole("link", { name: "恢复方案", exact: true }).click();
@@ -99,8 +99,8 @@ for (const size of [
       await expect(
         page.locator(".plan-map-column .map-node-inspector"),
       ).toContainText("O001");
-      await expect(page.locator(".eta-boundary")).toContainText(
-        "不将异常后 ETA 当作恢复后 ETA",
+      await expect(page.getByRole("figure", { name: "预计到达与收货时间对照" })).toContainText(
+        "时间点来自异常影响分析",
       );
       await page.screenshot({
         path: "screenshots/contest1/plans-" + size.width + ".png",

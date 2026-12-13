@@ -58,14 +58,14 @@ async function sdk(page: Page) {
 async function local(page: Page, role = "司机演示") {
   await sdk(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: role, exact: true }).click();
 }
 async function generate(page: Page) {
   await page.goto("/#/incidents");
-  await page.getByRole("button", { name: "执行影响分析", exact: true }).click();
+  await page.getByRole("button", { name: "查看受影响订单", exact: true }).click();
   await expect(page.getByText("当前有效分析")).toBeVisible();
-  await page.getByRole("button", { name: "生成恢复候选", exact: true }).click();
+  await page.getByRole("button", { name: "生成调整方案", exact: true }).click();
   await expect(page.getByRole("link", { name: /比较.*候选/ })).toBeVisible();
   await page.goto("/#/plans");
 }
@@ -315,7 +315,7 @@ test("SCHEMATIC虚线与ROAD实线保持独立，候选不成为CURRENT", () => 
         [114.3, 30.3],
       ],
     },
-  ]);
+  ], { getPropertyValue: (name: string) => name });
   expect(lines.map((l) => l.strokeStyle)).toEqual([
     "dashed",
     "dashed",
@@ -324,8 +324,8 @@ test("SCHEMATIC虚线与ROAD实线保持独立，候选不成为CURRENT", () => 
     "solid",
   ]);
   expect(lines.slice(1, 3).map((line) => line.strokeColor)).toEqual([
-    "#f5c451",
-    "#f5c451",
+    "--route-outline",
+    "--route-candidate",
   ]);
 });
 test("司机JWT默认作用域、任务与Marker双向选中", async ({ page }) => {
@@ -505,11 +505,11 @@ test("批准后仅待接收，司机预览与ACTIVE重新读取当前路线", as
   await page.getByRole("button", { name: "批准此方案", exact: true }).click();
   await page.getByRole("button", { name: "确认批准", exact: true }).click();
   await expect(page.locator(".plan-status-bar")).toContainText(
-    "已批准 · 待司机接收",
+    "已批准 · 等待司机确认",
   );
   await expect(page.locator(".map-plan-badge")).toContainText("方案预览");
   await page.getByTitle("退出登录").click();
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "司机演示", exact: true }).click();
   const planSelect = page.getByLabel("司机地图方案");
   const id = await planSelect
@@ -532,7 +532,7 @@ test("批准后仅待接收，司机预览与ACTIVE重新读取当前路线", as
     "data-route-layers",
     "1",
   );
-  await expect(page.locator(".map-plan-badge")).toContainText("当前有效路线");
+  await expect(page.locator(".map-plan-badge")).toContainText("当前配送安排");
 });
 
 test("较慢的旧候选响应不能覆盖新选择", async ({ page }) => {
@@ -721,13 +721,13 @@ test("MAP_ROUTING不确定写入按Status分派并用原键原体重试", async 
   await page.goto("/#/incidents");
   await page.getByRole("button", { name: "刷新道路路由", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "按原键重试", exact: true }),
+    page.getByRole("button", { name: "重试原操作", exact: true }),
   ).toBeVisible();
   expect(writes).toHaveLength(1);
-  await page.getByRole("button", { name: "恢复查询", exact: true }).click();
+  await page.getByRole("button", { name: "查询原操作", exact: true }).click();
   await expect(page.getByText(/路由版本 STATUS_ROUTING/)).toBeVisible();
   expect(writes).toHaveLength(1);
-  await page.getByRole("button", { name: "按原键重试", exact: true }).click();
+  await page.getByRole("button", { name: "重试原操作", exact: true }).click();
   await expect(page.getByText(/路由版本 SERVER_ROUTING_V2/)).toBeVisible();
   expect(writes).toHaveLength(2);
   expect(writes[1]).toEqual(writes[0]);

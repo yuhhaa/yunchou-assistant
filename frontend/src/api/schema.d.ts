@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/speech/transcriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe */
+        post: operations["transcribe_api_v1_speech_transcriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -912,6 +929,11 @@ export interface components {
             location: components["schemas"]["RoadLocation"];
             congestion: components["schemas"]["CongestionSegment"];
         };
+        /** SpeechInput */
+        SpeechInput: {
+            /** Audio */
+            audio: string;
+        };
         /** TaskTokenInput */
         TaskTokenInput: {
             /** Vehicle Id */
@@ -986,6 +1008,35 @@ export interface components {
             data_time: string;
             /** Replayed */
             replayed: boolean;
+        };
+        /** SpeechTranscriptionOutput */
+        SpeechTranscriptionOutput: {
+            /** Text */
+            text: string;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "HUAWEI_SIS";
+            /**
+             * Requires Confirmation
+             * @constant
+             */
+            requires_confirmation: true;
+        };
+        /** Envelope[SpeechTranscriptionOutput] */
+        "Envelope[SpeechTranscriptionOutput]": {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            data: components["schemas"]["SpeechTranscriptionOutput"] | null;
+            error: components["schemas"]["ErrorDetail"] | null;
+            /** Request Id */
+            request_id: string;
+            /** Operation Id */
+            operation_id: string | null;
+            meta: components["schemas"]["Meta"];
         };
         /** Envelope[dict[str, JsonValue]] */
         "Envelope[dict[str, JsonValue]]": {
@@ -2598,6 +2649,133 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    transcribe_api_v1_speech_transcriptions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-ID"?: string;
+                "X-Trace-ID"?: string;
+                "X-Contract-Version"?: "1.0";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechInput"];
+            };
+        };
+        responses: {
+            /** @description 成功，data包含结构化业务结果。 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            426: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 上游语音识别服务异常。 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+            /** @description 标准错误，data为null。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope[SpeechTranscriptionOutput]"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;

@@ -110,12 +110,12 @@ async function setup(page: Page, options: Options = {}) {
 }
 async function analyze(page: Page) {
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
-  await page.getByRole("button", { name: "执行影响分析" }).click();
+  await page.getByRole("button", { name: "查看受影响订单" }).click();
 }
 async function generate(page: Page) {
   await analyze(page);
   await expect(page.getByText("当前有效分析")).toBeVisible();
-  await page.getByRole("button", { name: "生成恢复候选" }).click();
+  await page.getByRole("button", { name: "生成调整方案" }).click();
   await expect(page.getByRole("link", { name: /比较.*候选/ })).toBeVisible();
   await page.getByRole("link", { name: "恢复方案", exact: true }).click();
 }
@@ -133,7 +133,8 @@ test("409 业务版本冲突显示服务原因，不伪造成功", async ({ page
   await generate(page);
   await page.getByRole("button", { name: "批准此方案" }).click();
   await page.getByRole("button", { name: "确认批准" }).click();
-  await expect(page.getByRole("alert")).toContainText("STATE_CONFLICT");
+  await expect(page.getByRole("alert")).toContainText("任务状态已变化");
+  await expect(page.getByRole("alert").locator("[title]")).toHaveAttribute("title", /STATE_CONFLICT/);
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".plan-status-bar")).toContainText("待审批");
 });
@@ -149,13 +150,13 @@ test("网络中断后保留同一幂等键与请求体，恢复重试不创建�
   const state = await setup(page, { disconnect: true });
   await analyze(page);
   await expect(page.getByRole("alert")).toContainText("无法连接业务服务");
-  await expect(page.getByRole("button", { name: "按原键重试" })).toBeVisible();
-  await page.getByRole("button", { name: "按原键重试" }).click();
+  await expect(page.getByRole("button", { name: "重试原操作" })).toBeVisible();
+  await page.getByRole("button", { name: "重试原操作" }).click();
   await expect(page.getByText("当前有效分析")).toBeVisible();
   expect(state.attempts).toHaveLength(2);
   expect(state.attempts[0]).toEqual(state.attempts[1]);
   await expect(
-    page.getByRole("button", { name: "按原键重试" }),
+    page.getByRole("button", { name: "重试原操作" }),
   ).not.toBeVisible();
 });
 test("401 清理内存令牌并返回登录，登录信息不存储到浏览器", async ({ page }) => {

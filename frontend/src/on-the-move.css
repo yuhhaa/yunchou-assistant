@@ -1,0 +1,379 @@
+html[data-map-theme] body { background: var(--page); }
+html[data-map-theme] .app .app-header {
+  padding-inline: clamp(16px, 3vw, 48px);
+  min-height: 68px;
+  background: var(--surface);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.app .app-header .brand-symbol { border-radius: 7px; background: var(--brand); }
+.app .app-header .brand-symbol i { background: var(--on-brand); }
+.app-header .brand strong { font-size: 18px; letter-spacing: .03em; }
+html .app .app-header .pill-nav {
+  width: clamp(320px, 28vw, 430px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: none;
+  background: var(--surface-raised);
+}
+.app .app-header .pill-nav-lens {
+  inset-block: 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--selected);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition: transform 220ms ease;
+}
+html .app .app-header .pill-nav a { color: var(--text-secondary); border-radius: 4px; }
+html .app .app-header .pill-nav :is(a:hover, a.router-link-active) {
+  background: transparent; color: var(--text); box-shadow: none; text-shadow: none;
+}
+.theme-picker { display: inline-flex; align-items: center; min-width: 0; }
+.theme-picker select {
+  display: block;
+  width: 92px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+html[data-map-theme] :is(.app, .login-page) {
+  --shadow-card: var(--shadow-soft);
+  color: var(--text);
+}
+html[data-map-theme] :is(.panel, .modal, .assistant-panel, .map-view, .login-form-side) {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+html[data-map-theme] :is(.panel::before, .panel::after) { background: none; }
+html[data-map-theme] :is(.primary, .secondary, .quiet, .lemon-button, .icon-button, .send-button, .filter-tabs, .filter-tabs button, .route-view-switch, .route-view-switch button) {
+  border-radius: 6px;
+}
+html[data-map-theme] :is(.secondary, .quiet, .icon-button):enabled:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+html[data-map-theme] :is(.primary, .send-button):enabled:hover {
+  background: color-mix(in srgb,var(--primary),var(--on-primary) 13%);
+}
+html[data-map-theme] :is(.primary, .secondary, .quiet, .lemon-button):disabled {
+  opacity: 1; background: var(--surface-raised); color: var(--text-muted); border-color: var(--border);
+}
+html[data-map-theme] :is(.route-view-switch button, .map-view button.order-select-button, .linked-order, .route-stop, .history-item) {
+  color: var(--text); transition: background-color .16s ease, border-color .16s ease;
+}
+html[data-map-theme] :is(.linked-order.selected, .route-stop.timeline-selected, .order-linked-selected, .data-table tr.selected, .filter-tabs button.active, .candidate-tabs button.active, .route-view-switch button.active, .network-node.selected, .driver-desktop-nav button.active, .driver-bottom-nav .active) {
+  background: var(--selected); color: var(--text); border-color: var(--border-strong);
+}
+html[data-map-theme] :is(.filter-tabs button.active, .candidate-tabs button.active, .route-view-switch button.active) {
+  box-shadow: inset 0 -2px var(--focus);
+}
+html[data-map-theme] :is(.badge, .environment, .map-plan-badge, .map-data-badge) {
+  background: var(--surface-raised); color: var(--text-secondary); border: 1px solid var(--border);
+  border-radius: 5px; box-shadow: none;
+}
+html[data-map-theme] :is(.badge.success, .constraint-check:not(.failed), .driver-confirmed-route, .feedback.notice) {
+  background: var(--success-bg); color: var(--success);
+}
+html[data-map-theme] :is(.badge.warning, .stale-callout, .ack-deadline, .no-solution) {
+  background: var(--warning-bg); color: var(--warning);
+}
+html[data-map-theme] :is(.badge.danger, .constraint-check.failed, .error-banner, .feedback.error) {
+  background: var(--danger-bg); color: var(--danger);
+}
+html[data-map-theme] :is(.badge.changed-badge, .map-candidate-summary, .plan-status-bar, .recovery-banner, .task-banner) {
+  background: var(--info-bg); color: var(--info);
+}
+html[data-map-theme] :is(.detail-facts > div, .metrics-column, .instrument-missing, .approval-brief, .delivery-progress, .next-action-note, .driver-route-summary > div, .driver-map-intro, .plan-preservation, .sequence-details, .chat-message.assistant, .chat-confirmed-facts, .chat-card, .chat-evidence, .job-progress, .road-report-fields, .amap-data-notice, .amap-placeholder) {
+  background: var(--surface-raised); color: var(--text); border-color: var(--border);
+}
+html[data-map-theme] :is(.section-header, .table-footer, .map-summary, .map-legend, .table-toolbar, .plans-context,
+.case-pulse, .case-pulse button, .linked-orders-title, .incident-list .data-table tr, .fleet-board, .fleet-table, .fleet-row, .driver-timeline, .driver-feedback,
+.plan-instrument, .approval-review, .chat-card, .login-demo-options) {
+  background: var(--surface); color: var(--text); border-color: var(--border);
+}
+html[data-map-theme] :is(.legend-original i, .comparison-track > span) { background: var(--route-original); }
+html[data-map-theme] :is(.legend-candidate i, .candidate-measure .comparison-track > span, .preservation-blocks .changed) { background: var(--route-candidate); }
+html[data-map-theme] :is(.legend-current i, .preservation-blocks span) { background: var(--route-current); }
+html[data-map-theme] .process-ledger .ledger-step.current .ledger-icon { background: var(--route-current); }
+html[data-map-theme] :is(.process-ledger .ledger-step.done .ledger-icon, .delivery-progress-track .completed) { background: var(--success); color: var(--success-bg); }
+html[data-map-theme] .delivery-progress-track .arrived { background: var(--info); }
+html[data-map-theme] :is(.stop-dot, .linked-order-dot, .driver-route-summary svg) { color: var(--text-secondary); }
+html[data-map-theme] :is(.event-icon, .detail-icon) { background: var(--warning-bg); color: var(--warning); border-color: var(--border); box-shadow: none; }
+html[data-map-theme] :is(.overview-strip, .overview-secondary, .app-footer, .next-action-note) {
+  background: var(--surface); color: var(--text); border-color: var(--border);
+}
+html[data-map-theme] :is(.table-footer, .data-table th, .data-table small, .overview-description, .page-heading p,
+.driver-heading-copy p, .plan-preservation small, .plans-context > span, .section-header > span, .empty-inline,
+.detail-description, .metrics-source, .linked-orders-title > span, .map-availability-note, .linked-orders-note,
+.amap-delivery-info, .chat-message small, .app-footer) { color: var(--text-muted); }
+
+.app .overview-main, .app .business-main, .app .driver-main {
+  width: min(100% - clamp(24px, 5vw, 90px), 1770px);
+  max-width: none;
+}
+.app .overview-main { padding-block: clamp(26px, 4vw, 52px); }
+.app .overview-hero {
+  grid-template-columns: minmax(285px, .64fr) minmax(0, 1.75fr);
+  gap: clamp(24px, 4vw, 68px);
+  align-items: center;
+}
+html[data-map-theme] .overview-controls h1 {
+  font-size: clamp(40px, 4.7vw, 85px);
+  line-height: 1.12;
+  letter-spacing: -.075em;
+  color: var(--text);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  margin: 0;
+}
+.app .overview-description { margin-block: 14px 20px; max-width: 27em; line-height: 1.75; }
+.app .overview-vehicle-card {
+  padding: 12px 0; background: transparent; box-shadow: none;
+  border: 0; border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border); border-radius: 0;
+}
+.app .overview-vehicle-label :is(select, span) { color: var(--text); }
+.app .overview-vehicle-label select { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; }
+.app .overview-metrics :is(dt, dd) { color: var(--text); }
+.app .overview-metrics dt { color: var(--text-muted); }
+.app .overview-metrics div + div { border-color: var(--border); }
+.app .overview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.app .overview-actions .overview-incidents-link { grid-column: 1 / -1; justify-content: space-between; }
+.app .overview-actions a.overview-incidents-link { width: 100%; max-width: none; padding-inline: 14px; text-decoration: none; }
+.app .overview-actions .secondary { justify-content: center; white-space: normal; }
+.app .overview-main .city-stage.overview-map-stage {
+  isolation: isolate; border-radius: 10px; box-shadow: var(--shadow-soft); border: 1px solid var(--border);
+  height: clamp(490px, 68vh, 720px) !important; background: var(--surface-raised);
+}
+.app .overview-main .city-stage.overview-map-stage--story { background: var(--scene-bg); }
+.app .overview-hero.overview-hero--cinematic { grid-template-columns: minmax(0,1fr); gap: 24px; }
+.overview-hero--cinematic > .overview-map-stage { grid-row: 1; }
+.app .overview-main .overview-map-stage.overview-map-stage--story {
+  height: clamp(590px, 78vh, 870px) !important;
+  border-radius: 9px;
+  background: #162132;
+}
+.overview-hero--cinematic > .overview-controls {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px,.8fr);
+  column-gap: clamp(20px,5vw,80px); align-items: start;
+}
+html[data-map-theme] .overview-hero--cinematic .overview-controls h1 { font-size: clamp(25px,2.7vw,42px); letter-spacing: -.04em; grid-column: 1; }
+.overview-hero--cinematic .hero-wrap { display: none; }
+.overview-hero--cinematic .overview-description { grid-column: 1; margin-block: 9px; }
+.overview-hero--cinematic .overview-vehicle-card { grid-column: 2; grid-row: 1 / span 3; }
+.overview-hero--cinematic .overview-actions { grid-column: 1; }
+.overview-map-stage--story .overview-view-switch { top: 19px; left: clamp(14px,2.3vw,36px); background: #121b28e8; border-color: #d5e1f137; }
+.overview-map-stage--story .overview-view-switch button { color: #c5cfdd; }
+.overview-map-stage--story .overview-view-switch button[aria-pressed=true] { background: #354863; color: #f1f4fa; }
+.overview-map-stage > :is(.overview-live-map, .city-drive) { animation: view-change .23s ease-out; }
+@keyframes view-change { from { opacity: .55; } to { opacity: 1; } }
+.overview-view-switch {
+  position: absolute; z-index: 6; top: 12px; left: 14px;
+  display: flex; padding: 3px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);
+}
+.overview-view-switch button { border: 0; padding: 7px 10px; border-radius: 3px; background: transparent; color: var(--text-muted); font-size: 12px; }
+.overview-view-switch button[aria-pressed=true] { background: var(--selected); color: var(--text); font-weight: 700; }
+.overview-map-stage .stage-topline { justify-content: end; pointer-events: none; z-index: 5; }
+.overview-map-stage .stage-topline > span:first-child { display: none; }
+.overview-map-stage .city-bottom { pointer-events: none; }
+
+.app .dispatcher-map-workspace { display: block; grid-template-columns: none; }
+.app .dispatcher-map-workspace > .incident-map-workspace {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(210px, .85fr) minmax(0, 2.1fr) minmax(255px, 1fr);
+  grid-template-areas: "queue map detail";
+  gap: clamp(10px, 1.25vw, 20px);
+  align-items: start;
+  margin-bottom: 24px;
+}
+.dispatch-queue { grid-area: queue; display: grid; min-width: 0; gap: 12px; }
+.app .dispatcher-map-workspace :is(.incident-list, .incident-detail, .linked-orders-panel, .incident-map-main) {
+  margin: 0; min-width: 0; min-height: 0; max-height: none; position: relative; top: auto;
+}
+.app .dispatcher-map-workspace .incident-map-main {
+  grid-area: map; align-self: start; padding: 14px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+}
+.app .dispatcher-map-workspace .incident-detail, .app .dispatcher-map-workspace .incident-map-workspace > .empty-state { grid-area: detail; }
+.app .dispatcher-map-workspace .linked-orders-panel { gap: 0; padding: 12px; border-radius: var(--radius); }
+.dispatch-rail-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 14px 12px 5px; }
+.dispatch-rail-heading h2 { margin: 0; font-size: 17px; }
+.dispatch-rail-heading span { color: var(--text-muted); font-size: 12px; text-align: end; }
+.app .dispatcher-map-workspace .incident-list .table-toolbar { display: grid; flex-wrap: wrap; min-width: 0; padding: 6px 10px; }
+.app .dispatcher-map-workspace .filter-tabs { width: 100%; display: flex; flex-wrap: wrap; }
+.app .dispatcher-map-workspace .filter-tabs button { flex: 1 0 auto; padding-inline: 5px; }
+.app .dispatcher-map-workspace .incident-list .data-table { display: block; min-width: 0; }
+.app .dispatcher-map-workspace .incident-list thead, .app .dispatcher-map-workspace .incident-list td:nth-child(2), .app .dispatcher-map-workspace .incident-list td:nth-child(4) { display: none; }
+.app .dispatcher-map-workspace .incident-list tbody { display: grid; gap: 5px; padding: 5px 8px; }
+.app .dispatcher-map-workspace .incident-list tr { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 3px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 5px; }
+.app .dispatcher-map-workspace .incident-list tr.selected { background: var(--selected); border-color: var(--border-strong); }
+.app .dispatcher-map-workspace .incident-list td { padding: 0; border: 0; }
+.app .dispatcher-map-workspace .incident-list td:nth-child(3) { grid-row: 2; grid-column: 1; }
+.app .dispatcher-map-workspace .incident-list td:last-child { grid-column: 2; grid-row: 1 / span 2; }
+.app .dispatcher-map-workspace .incident-list .table-footer { padding: 8px 12px; }
+.app .dispatcher-map-workspace .incident-map-main .map-canvas { min-height: clamp(410px, 61vh, 660px); }
+.app .dispatcher-map-workspace .route-workspace-heading { flex-wrap: wrap; gap: 7px; }
+.app .dispatcher-map-workspace .incident-detail { padding: clamp(12px, 1.4vw, 24px); }
+.incident-detail .detail-actions { margin-bottom: 15px; }
+.incident-detail .detail-facts > div { padding: 5px 7px; border-radius: 4px; }
+.app .incident-detail .detail-actions .primary { order: -2; }
+.app .incident-detail .detail-actions .secondary:has(> svg.lucide-git-compare-arrows) { order: -1; }
+.app .incidents-main .case-pulse > .pulse-label b { font-size: clamp(15px,1.3vw,20px); }
+.map-workspace-actions select { max-width: 100%; }
+.map-workspace-actions > label { min-width: 0; }
+.collaboration-open :is(.incident-map-workspace, .driver-layout) { column-gap: 10px; }
+
+.app .plans-empty {
+  padding: 0; margin-block: 20px; min-height: 0; text-align: start;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(305px, .9fr); align-items: stretch; overflow: hidden;
+}
+.plans-empty-scene { display: grid; min-width: 0; align-content: center; background: var(--scene-bg); }
+.plans-empty-scene > span { margin: -7px 14px 15px; color: var(--scene-muted); font-size: 12px; }
+.app .plans-empty-content { display: grid; align-content: center; justify-items: start; gap: 12px; padding: clamp(18px, 4vw, 65px); }
+.app .plans-empty-content :is(h2, p) { margin: 0; }
+.app .plans-empty-content h2 { font-size: clamp(24px, 2.6vw, 42px); color: var(--text); letter-spacing: -.035em; }
+.app .plans-empty-content p { color: var(--text-muted); line-height: 1.65; max-width: 34em; }
+.app .plans-empty-content .button-row { margin: 0; }
+.empty-impact-summary { display: flex; flex-wrap: wrap; gap: 12px 18px; margin: 0; }
+.empty-impact-summary dt { color: var(--text-muted); font-size: 12px; }
+.empty-impact-summary dd { margin: 4px 0 0; font-weight: 700; color: var(--text); }
+.status-preview { font-size: 11px; border-left: 1px solid var(--border-strong); padding-left: 8px; margin-left: 6px; }
+.comparison-track > span { transition: width 260ms ease; }
+.metric-value-pop { animation: metric-update .21s ease-out; font-variant-numeric: tabular-nums; }
+@keyframes metric-update { from { opacity: .42; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
+html[data-map-theme] :is(.recovery-flow, .comparison-track, .data-table thead, .data-table th) {
+  background: var(--surface-raised); border-color: var(--border); color: var(--text-muted);
+}
+html[data-map-theme] .recovery-flow i { background: var(--surface); color: var(--text-muted); border-color: var(--border); }
+html[data-map-theme] .recovery-flow .highlight { color: var(--text); }
+html[data-map-theme] .recovery-flow .highlight i { background: var(--brand); color: var(--on-brand); }
+html[data-map-theme] .recovery-flow .risk { color: var(--warning); }
+html[data-map-theme] .candidate-tabs button { border-radius: 6px; }
+html[data-map-theme] .candidate-tabs button.active :is(.mono, .badge) { color: var(--text); }
+html[data-map-theme] .candidate-tabs button.active .badge { background: var(--surface); border-color: var(--border-strong); }
+html[data-map-theme] .preservation-blocks span.changed { background: var(--route-candidate); }
+html[data-map-theme] :is(.decision-metrics small, .engine-note) { color: var(--text-muted); }
+.app .app-footer { margin-top: 24px; }
+
+.app .driver-main .driver-layout {
+  display: grid; grid-template-columns: minmax(260px,.95fr) minmax(0,1.8fr) minmax(240px,.8fr);
+  grid-template-areas: "today map messages"; gap: clamp(12px,1.5vw,22px); align-items: start;
+}
+.app .driver-main .driver-information { grid-area: today; min-width: 0; }
+.app .driver-main .driver-map-column { grid-area: map; min-width: 0; position: relative; top: auto; }
+.driver-action-column { grid-area: messages; display: grid; min-width: 0; gap: 12px; }
+.driver-action-column .panel { margin: 0; }
+.driver-support { padding: 15px; }
+.driver-support h2 { margin: 0; font-size: 18px; }
+.driver-support p { color: var(--text-muted); line-height: 1.55; font-size: 13px; }
+.driver-action-column .driver-incident { display: grid; grid-template-columns: minmax(0,1fr); justify-items: start; gap: 5px; max-width: 100%; }
+.driver-action-column .driver-incident > div { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.driver-action-column .driver-history-toggle { padding: 4px 0; background: transparent; }
+html[data-map-theme] .driver-main .next-stop-card {
+  background: var(--hero); color: var(--hero-text); border-radius: 8px; padding: 18px;
+}
+html[data-map-theme] .driver-main .next-stop-top > span { color: var(--hero-muted); }
+.app .driver-main .driver-map-column .map-canvas { min-height: clamp(390px, 58vh, 650px); }
+.app .driver-main .driver-greeting h1 { color: var(--text); background: none; -webkit-text-fill-color: currentColor; }
+#driver-next, #driver-map, #driver-feedback { scroll-margin-top: 84px; }
+.driver-timeline .route-stop.completed .stop-dot { animation: delivery-confirmed .35s ease-out; }
+@keyframes delivery-confirmed { from { scale: .9; } to { scale: 1; } }
+.dialog-enter-active, .dialog-leave-active { transition: opacity .2s ease; }
+.dialog-enter-active .modal, .dialog-leave-active .modal { transition: translate .2s ease; }
+.dialog-enter-from, .dialog-leave-to { opacity: 0; }
+.dialog-enter-from .modal, .dialog-leave-to .modal { translate: 0 8px; }
+
+@media (max-width: 1150px) {
+  .app .dispatcher-map-workspace > .incident-map-workspace {
+    grid-template-columns: minmax(210px,.85fr) minmax(0,1.7fr);
+    grid-template-areas: "queue map" "detail detail";
+  }
+  .app .driver-main .driver-layout {
+    grid-template-columns: minmax(250px,.88fr) minmax(0,1.5fr);
+    grid-template-areas: "today map" "messages messages";
+  }
+}
+@media (max-width: 960px) {
+  .app .overview-hero { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .app .overview-main .city-stage.overview-map-stage { height: clamp(410px, 64vh, 580px) !important; }
+  .hero-wrap { display: none; }
+  .app .overview-actions { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .app .overview-actions .overview-incidents-link { grid-column: auto; }
+}
+@media (max-width: 768px) {
+  .app .driver-main .driver-layout {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "next" "stops" "map" "support" "history" "note";
+  }
+  .app .driver-main .driver-layout.has-driver-ack {
+    grid-template-areas: "next" "ack" "stops" "map" "support" "history" "note";
+  }
+  .app .driver-main :is(.driver-information, .driver-action-column) { display: contents; }
+  .app .driver-main .next-stop-card { grid-area: next; }
+  .app .driver-main .driver-timeline { grid-area: stops; }
+  .app .driver-main .driver-adjustments { grid-area: ack; }
+  .app .driver-main .driver-support { grid-area: support; }
+  .app .driver-main .driver-feedback { grid-area: history; }
+  .app .driver-main .safety-note { grid-area: note; }
+  .app .driver-main .driver-map-column .map-canvas { min-height: 345px; }
+}
+@media (max-width: 680px) {
+  .app .app-header .brand strong { font-size: 14px; }
+  html[data-map-theme] .app .app-header { padding-inline: 10px; min-height: 58px; }
+  .app .app-header .environment { display: inline-flex; font-size: 10px; padding: 2px 4px; white-space: nowrap; }
+  .app .app-header .pill-nav-lens { display: none; }
+  html .app .app-header .pill-nav.open { width: auto; }
+  html .app .app-header .pill-nav a.router-link-active { background: var(--selected); }
+  .theme-picker select { width: 68px; font-size: 11px; }
+  .app .dispatcher-map-workspace > .incident-map-workspace {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: "queue" "map" "detail";
+  }
+  .app .dispatcher-map-workspace .incident-map-main .map-canvas { min-height: 365px; }
+  .app .driver-main .next-stop-card { padding: 15px; }
+  .app .plans-empty { grid-template-columns: minmax(0,1fr); }
+  .plans-empty-scene { max-height: 220px; }
+  .app .plans-empty-content { gap: 9px; }
+  .app .overview-main .city-stage.overview-map-stage { height: 410px !important; }
+  .app .overview-main .city-stage.overview-map-stage--story { height: 645px !important; }
+  .overview-hero--cinematic > .overview-controls { grid-template-columns: minmax(0,1fr); }
+  .overview-hero--cinematic .overview-vehicle-card { grid-column: 1; grid-row: auto; }
+  .app .overview-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .app .overview-actions .overview-incidents-link { grid-column: 1 / -1; }
+}
+@media (max-width: 359px) {
+  html[data-map-theme] .app .app-header { padding-inline: 7px; gap: 4px; }
+  .app .app-header .header-actions { gap: 2px; }
+  .app .app-header .theme-picker select { width: 60px; }
+}
+html[data-map-theme] .process-ledger .ledger-step.current { background: var(--selected); border-color: var(--focus); }
+html[data-map-theme] .process-ledger .ledger-step.current .ledger-icon { color: var(--route-outline); }
+html[data-map-theme] .process-ledger .ledger-step.waiting .ledger-icon { background: var(--surface-raised); color: var(--text-muted); border-color: var(--border); }
+html[data-map-theme] .delivery-progress-track > span { background: var(--border); }
+html[data-map-theme] .delivery-progress-track .arrived { background: var(--info); }
+html[data-map-theme] .delivery-progress-track .completed { background: var(--success); }
+html[data-map-theme] :is(.stop-dot, .linked-order-dot, .round-arrow, .amap-map-view .map-footer) { border-color: var(--border-strong); }
+html[data-map-theme] :is(.map-footer, .linked-order > span, .linked-order small) { color: var(--text-muted); }
+html[data-map-theme] :is(.route-stop.timeline-selected .stop-dot, .route-stop.changed .stop-dot, .linked-order.selected .linked-order-dot) { background: var(--brand); color: var(--on-brand); }
+html[data-map-theme] .route-stop.completed .stop-dot { background: var(--success-bg); color: var(--success); }
+html[data-map-theme] :is(.amap-map-view.expanded, .amap-map-view .map-header, .amap-map-view .map-mode-bar, .amap-map-view .map-footer, .amap-map-view .map-node-inspector) {
+  background: var(--surface); color: var(--text); border-color: var(--border);
+}
+html[data-map-theme] .amap-map-view .map-footer :is(.legend-label, .map-source-note) { color: var(--text-muted); }
+html[data-map-theme] .amap-map-view .map-legend .legend-current { background: var(--route-current); }
+html[data-map-theme] .amap-map-view.candidate .map-legend .legend-current { background: var(--route-candidate); }
+html[data-map-theme] .amap-map-view .map-legend .legend-original { background: var(--route-original); }
+html[data-map-theme] .amap-map-view .map-legend .legend-warehouse { background: var(--route-alt); }
+html[data-map-theme] .amap-map-view .map-legend .legend-delivery-stop { background: var(--route-current); }
+html[data-map-theme] .amap-map-view .map-legend .legend-risk { background: var(--route-alert); }
+@media (prefers-reduced-motion: reduce) {
+  .app .pill-nav-lens, .stop-dot, .comparison-track > span,
+  .dialog-enter-active, .dialog-leave-active, .metric-value-pop,
+  .dialog-enter-active .modal, .dialog-leave-active .modal { animation: none !important; transition: none !important; }
+}

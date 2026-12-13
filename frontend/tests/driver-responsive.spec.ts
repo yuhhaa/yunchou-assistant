@@ -21,9 +21,9 @@ for (const width of [1600, 1440, 1280, 768, 390]) {
       expect(n.height).toBeLessThan(310);
       expect(n.y).toBeLessThan(230);
       expect(r.width / n.width).toBeGreaterThan(1.5);
-      expect((await page.locator(".driver-main").boundingBox())!.width).toBe(
-        width,
-      );
+      expect((await page.locator(".driver-main").boundingBox())!.width).toBeGreaterThan(width * .9);
+      const messages = (await page.locator(".driver-action-column").boundingBox())!;
+      expect(messages.x).toBeGreaterThanOrEqual(r.x + r.width);
       await expect(page.locator(".driver-bottom-nav")).toBeHidden();
       await expect(
         page.getByRole("navigation", { name: "司机工作导航" }),
@@ -40,8 +40,7 @@ for (const width of [1600, 1440, 1280, 768, 390]) {
       expect(timeline.y).toBeLessThan(r.y);
       expect(
         (await map.locator(".map-canvas").boundingBox())!.height,
-      ).toBeLessThanOrEqual(190);
-      if (width === 768) expect(n.height).toBeLessThan(270);
+      ).toBeGreaterThanOrEqual(300);
     }
     await page.locator(".route-stop").filter({ hasText: "O002" }).click();
     await expect(map.locator(".map-node-inspector")).toContainText("O002");

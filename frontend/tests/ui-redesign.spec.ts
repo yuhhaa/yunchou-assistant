@@ -61,7 +61,7 @@ test("配送分段到达与完成分离，不加载装饰字符动效", async ({
 });
 test("协作空状态草稿不自动发送，对话后空状态退出", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "司机演示", exact: true }).click();
   await page.getByRole("button", { name: "打开智能助手", exact: true }).click();
   await expect(page.locator(".assistant-empty")).toBeVisible();
@@ -96,12 +96,12 @@ test("协作空状态草稿不自动发送，对话后空状态退出", async ({
 
 test("武汉司机在协同面板可直接打开关联事件的拥堵标注", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "司机演示", exact: true }).click();
   await page.getByRole("button", { name: "打开智能助手", exact: true }).click();
   const panel = page.getByRole("complementary", { name: "事件协同" });
   await panel.getByRole("button", { name: "关联当前异常" }).click();
-  await expect(panel.getByText("已关联 · 道路延误 · V01")).toBeVisible();
+  await expect(panel.getByText("已关联 · 道路延误 · YC-1001")).toBeVisible();
   await panel.getByRole("button", { name: "打开现场位置与拥堵路段" }).click();
   const report = page.getByRole("dialog", { name: "补充现场信息" });
   await expect(report.getByRole("group", { name: "车辆位置与拥堵路段" })).toBeVisible();
@@ -113,14 +113,14 @@ for (const width of [1600, 1440, 1280, 768, 390])
   }) => {
     await page.setViewportSize({ width, height: width <= 768 ? 844 : 1000 });
     await page.goto("/");
-    await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+    await page.getByRole("button", { name: "武汉配送演示" }).click();
     await page.getByRole("button", { name: "调度员演示", exact: true }).click();
     await page.goto("/#/incidents");
     await expect(
       page.getByRole("region", { name: "授权事件状态概览" }),
     ).toBeVisible();
     await page
-      .getByRole("button", { name: "执行影响分析", exact: true })
+      .getByRole("button", { name: "查看受影响订单", exact: true })
       .click();
     await expect(
       page.getByRole("region", { name: "订单时间窗风险分布" }),
@@ -140,12 +140,12 @@ for (const width of [1600, 1440, 1280, 768, 390])
 test("768px方案审批说明和按钮不重叠", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1000 });
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "调度员演示", exact: true }).click();
   await page.goto("/#/incidents");
-  await page.getByRole("button", { name: "执行影响分析", exact: true }).click();
+  await page.getByRole("button", { name: "查看受影响订单", exact: true }).click();
   await expect(page.getByText("当前有效分析")).toBeVisible();
-  await page.getByRole("button", { name: "生成恢复候选", exact: true }).click();
+  await page.getByRole("button", { name: "生成调整方案", exact: true }).click();
   await expect(page.getByRole("link", { name: /比较.*候选/ })).toBeVisible();
   await page.goto("/#/plans");
   const approval = await page.locator(".approval-brief").boundingBox(),
@@ -154,8 +154,8 @@ test("768px方案审批说明和按钮不重叠", async ({ page }) => {
       .boundingBox();
   expect(button!.y).toBeGreaterThanOrEqual(approval!.y + approval!.height);
   const instrument = await page.locator(".plan-instrument").boundingBox(),
-    metrics = await page.locator(".decision-metrics").boundingBox();
-  expect(metrics!.y).toBeGreaterThan(instrument!.y + instrument!.height);
+    metrics = await page.getByRole("region", { name: "方案核心指标" }).boundingBox();
+  expect(metrics!.y + metrics!.height).toBeLessThan(instrument!.y);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

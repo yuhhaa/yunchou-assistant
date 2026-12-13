@@ -9,7 +9,7 @@ test("首次打开播放品牌开场，进入演示工作台时不重复出现",
   await expect(intro).toHaveCount(0, { timeout: 5000 });
   await page.getByRole("button", { name: "体验独立演示空间" }).click();
   await page.getByRole("button", { name: "调度员演示" }).click();
-  await expect(page.getByRole("heading", { name: /城市配送\s*总览/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "城市总览", exact: true })).toBeVisible();
   await expect(intro).toHaveCount(0);
 });
 

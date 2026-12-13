@@ -52,6 +52,11 @@ class Settings(BaseSettings):
                 raise ValueError("CORS origins must be explicit HTTP(S) origins without paths")
         return values
 
+    sis_enabled: bool = False
+    sis_region: Literal["cn-north-4", "cn-east-3"] = "cn-north-4"
+    sis_project_id: str = ""
+    sis_auth_token: SecretStr = Field(default_factory=lambda: SecretStr(""))
+
     platform_wait_seconds: int = 45
     tool_read_seconds: int = 10
     connection_timeout_seconds: int = 3

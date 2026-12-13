@@ -4,6 +4,7 @@ import { id } from "../../api/client";
 import type { Incident, Plan, Schema } from "../../api/types";
 import { useOps } from "../../stores/ops";
 import { time } from "../../lib/format";
+import { distance, userError } from "../../lib/presentation";
 import type { MapModel } from "../../services/maps/mapDataAdapter";
 import { congestionOverlays } from "../../services/maps/congestion";
 import AmapMap from "./AmapMap.vue";
@@ -75,7 +76,7 @@ watch(
       );
     } catch (e) {
       if (!controller.signal.aborted)
-        error.value = e instanceof Error ? e.message : "未能读取道路轨迹";
+        error.value = `暂未读取到道路轨迹。${userError(e)}`;
     }
   },
   { immediate: true },
@@ -88,7 +89,7 @@ watch(
     <template v-else-if="model && road">
       <p>
         {{ road.route_kind === "CURRENT" ? "已生效路线" : "候选轨迹" }} ·
-        高德道路 · {{ (road.distance_m / 1000).toFixed(1) }} km · 计算于
+        高德道路 · {{ distance(road.distance_m) }} · 计算于
         {{ time(road.retrieved_at)
         }}<template v-if="area?.length"> · 虚线为报告避让范围</template>
       </p>

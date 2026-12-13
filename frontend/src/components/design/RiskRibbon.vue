@@ -31,7 +31,7 @@ const max = computed(() =>
             :style="{
               width: (Math.max(0, item.delay_minutes) / max) * 100 + '%',
             }" /></span
-        ><b class="mono">{{ item.delay_minutes }}<small> min</small></b
+        ><b class="mono">{{ item.delay_minutes }}<small>分钟</small></b
         ><span class="risk-caption">{{
           item.risk_type === "NONE" ? "无风险" : "需关注"
         }}</span>

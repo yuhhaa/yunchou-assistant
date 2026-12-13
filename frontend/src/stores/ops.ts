@@ -1,6 +1,7 @@
 import { computed, ref, watch } from "vue";
 import { defineStore } from "pinia";
 import { request, setToken, ApiError, id } from "../api/client";
+import { userError } from "../lib/presentation";
 import {
   isRunResult,
   abortableDelay,
@@ -48,6 +49,7 @@ export const useOps = defineStore("ops", () => {
   const selectedPlanId = ref(""),
     busy = ref(false),
     error = ref(""),
+    errorReference = ref(""),
     notice = ref(""),
     assistantOpen = ref(false),
     job = ref<Job | null>(null),
@@ -258,18 +260,16 @@ export const useOps = defineStore("ops", () => {
     const action = ++actionSerial;
     busy.value = true;
     error.value = "";
+    errorReference.value = "";
     notice.value = "";
     try {
       await work();
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
       if (action !== actionSerial) return;
-      error.value =
-        e instanceof ApiError
-          ? `${e.message}${e.code ? " · " + e.code : ""}${e.missingFields.length ? " · 缺少 " + e.missingFields.join("、") : ""}${e.requestId ? " · 请求 " + e.requestId : ""}`
-          : e instanceof Error
-            ? e.message
-            : "操作失败";
+      error.value = userError(e);
+      if (e instanceof ApiError)
+        errorReference.value = [e.code, e.requestId].filter(Boolean).join(" / ");
     } finally {
       if (action === actionSerial) busy.value = false;
     }
@@ -1096,6 +1096,7 @@ export const useOps = defineStore("ops", () => {
     analysis,
     busy,
     error,
+    errorReference,
     notice,
     assistantOpen,
     messages,

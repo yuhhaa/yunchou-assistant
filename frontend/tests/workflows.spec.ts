@@ -11,34 +11,34 @@ async function demo(page: Page, role = "调度员演示") {
 }
 test("武汉本地样例可在事件详情里规划五辆车", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "调度员演示" }).click();
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
 
-  const panel = page.getByRole("region", { name: "AI 车队规划" });
+  const panel = page.getByRole("region", { name: "配送路线调整" });
   await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: "交给 AI 规划", exact: true }).click();
+  await panel.getByRole("button", { name: "计算车队路线", exact: true }).click();
   await expect(panel.getByText(/5 辆车 · 预计总延误/)).toBeVisible();
   await expect(panel.getByText("本地样例 · 里程与时间为模拟估算")).toBeVisible();
   await expect(panel.getByRole("listitem")).toHaveCount(5);
 });
 async function candidates(page: Page) {
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
-  await page.getByRole("button", { name: "执行影响分析" }).click();
+  await page.getByRole("button", { name: "查看受影响订单" }).click();
   await expect(page.getByText("当前有效分析")).toBeVisible();
-  await page.getByRole("button", { name: "生成恢复候选" }).click();
+  await page.getByRole("button", { name: "生成调整方案" }).click();
   await expect(page.getByRole("link", { name: /比较.*个候选/ })).toBeVisible();
   await page.getByRole("link", { name: "恢复方案", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "最小扰动恢复" }),
+    page.getByRole("heading", { name: "路线与任务调整" }),
   ).toBeVisible();
 }
 test("调度演示：总览、分析、比较、审批后必须等待司机回执", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await demo(page);
-  await expect(page.getByText("DEMO · 演示数据")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /城市配送\s*总览/ })).toBeVisible();
+  await expect(page.getByText("演示模式")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "城市总览", exact: true })).toBeVisible();
   await page.screenshot({
     path: "screenshots/01-overview.png",
     fullPage: true,
@@ -65,7 +65,7 @@ test("调度演示：总览、分析、比较、审批后必须等待司机回�
   );
   await page.getByRole("button", { name: "确认批准" }).click();
   await expect(page.locator(".plan-status-bar")).toContainText(
-    "已批准 · 待司机接收",
+    "已批准 · 等待司机确认",
   );
   await expect(page.getByRole("button", { name: "批准此方案" })).toBeDisabled();
   expect(errors).toEqual([]);
@@ -194,9 +194,9 @@ test("真实模式登录失败不会切换为 Mock", async ({ page }) => {
   await page.getByLabel("工作账号").fill("dispatcher");
   await page.getByLabel("登录密码").fill("test-only-password");
   await page.getByRole("button", { name: "登录工作空间", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("测试服务不可用");
+  await expect(page.getByRole("alert")).toContainText("业务服务暂时无法完成操作");
   await expect(page).toHaveURL(/login/);
-  await expect(page.getByText("DEMO · 演示数据")).not.toBeVisible();
+  await expect(page.getByText("演示模式")).not.toBeVisible();
 });
 test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交防护", async ({
   page,
@@ -319,15 +319,15 @@ test("API 契约链路：Bearer、幂等键、202轮询、审批、重复提交�
   await page.getByRole("button", { name: "登录工作空间", exact: true }).click();
   await expect(page.locator(".environment")).toBeVisible();
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
-  const fleetPanel = page.getByRole("region", { name: "AI 车队规划" });
-  await fleetPanel.getByRole("button", { name: "交给 AI 规划" }).click();
+  const fleetPanel = page.getByRole("region", { name: "配送路线调整" });
+  await fleetPanel.getByRole("button", { name: "计算车队路线" }).click();
   await expect(fleetPanel.getByText("O002 → O001")).toBeVisible();
   await expect(fleetPanel.getByText(/预计总延误 3 分钟/)).toBeVisible();
   await candidates(page);
   expect(jobPolls).toBeGreaterThanOrEqual(3);
   await page.getByRole("button", { name: "批准此方案" }).click();
   await page.getByRole("button", { name: "确认批准" }).dblclick();
-  await expect(page.locator(".plan-status-bar")).toContainText("待司机接收");
+  await expect(page.locator(".plan-status-bar")).toContainText("等待司机确认");
   const impact = writes.find((w) => w.path === "/impact-analyses")!;
   expect(Object.keys(impact.body).sort()).toEqual([
     "expected_incident_version",

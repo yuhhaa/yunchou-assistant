@@ -9,7 +9,7 @@ const browser = await chromium.launch({ channel: "msedge" });
 const report = [];
 async function login(page, role) {
   await page.goto(baseURL);
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: role, exact: true }).click();
 }
 async function snapshot(page, name, network) {
@@ -137,11 +137,11 @@ try {
     await page.goto(baseURL + "/#/incidents");
     await snapshot(page, `dispatcher-${width}`, network);
     await page
-      .getByRole("button", { name: "执行影响分析", exact: true })
+      .getByRole("button", { name: "查看受影响订单", exact: true })
       .click();
     await page.getByText("当前有效分析").waitFor();
     await page
-      .getByRole("button", { name: "生成恢复候选", exact: true })
+      .getByRole("button", { name: "生成调整方案", exact: true })
       .click();
     await page.getByRole("link", { name: /比较.*候选/ }).waitFor();
     await page.goto(baseURL + "/#/plans");

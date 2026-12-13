@@ -9,6 +9,7 @@ import "../../src/styles.css";
 import "../../src/components/maps/maps.css";
 import "../../src/workspace-upgrade.css";
 import "../../src/components/maps/amap.css";
+import "../../src/map-theme-ui.css";
 const context = await mockRequest<Context>("/delivery-context?vehicle_id=V01");
 const config = {
   key: "00000000000000000000000000000000",

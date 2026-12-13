@@ -3,6 +3,7 @@ import { useOps } from "../stores/ops";
 import { ApiError } from "../api/client";
 import { getDemoMap } from "../api/extended";
 import type { Schema } from "../api/types";
+import { userError } from "../lib/presentation";
 export function useDeliveryMaps(options: {
   enabled: () => boolean;
   scope: Ref<string>;
@@ -57,7 +58,7 @@ export function useDeliveryMaps(options: {
     } catch (e) {
       if (!controller.signal.aborted && run === currentRun) {
         current.value = undefined;
-        error.value = e instanceof Error ? e.message : "地图业务数据暂不可用";
+        error.value = `配送点位暂不可用。${userError(e)}`;
       }
     } finally {
       if (run === currentRun) loading.value = false;
@@ -112,8 +113,7 @@ export function useDeliveryMaps(options: {
           previewError.value += "业务对象刷新失败，请手动刷新。";
         });
       } else
-        previewError.value =
-          e instanceof Error ? e.message : "候选地图暂不可用";
+        previewError.value = `方案地图暂不可用。${userError(e)}`;
     } finally {
       if (run === previewRun) previewLoading.value = false;
     }

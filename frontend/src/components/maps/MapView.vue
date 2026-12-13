@@ -313,10 +313,10 @@ watch(
           ><MapPin :size="13" />{{
             mapReady ? "高德地图" : "高德地图 · 等待加载"
           }}</span
-        ><span class="map-plan-badge" :class="{ preview: candidate }">{{
+        ><span class="map-plan-badge" :class="{ preview: candidate }" :title="vehicle?.route_revision != null ? '路线版本 ' + vehicle.route_revision : undefined">{{
           candidate
             ? "方案预览 · " + label(planStatus)
-            : "当前有效路线 · REV " + (vehicle?.route_revision ?? "—")
+            : "当前配送安排"
         }}</span>
       </div>
       <div
@@ -400,7 +400,7 @@ watch(
         v-if="mapModel.issues.length && (geography || demoMap)"
         class="amap-adapter-warning"
       >
-        {{ mapModel.issues.join("；") }}
+        部分点位或路线暂不可用。可以继续使用配送任务列表。
       </p>
       <footer class="map-footer">
         <div class="map-legend">

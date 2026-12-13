@@ -4,7 +4,6 @@ import { AlertTriangle, PackageSearch, Gauge } from "lucide-vue-next";
 import { useOps } from "../../stores/ops";
 import type { Schema } from "../../api/types";
 import { label } from "../../lib/format";
-import TiltCard from "./TiltCard.vue";
 const ops = useOps();
 const emit = defineEmits<{ select: [string] }>();
 // Read-only fleet summary from data already in the store (ops.fleet / ops.incidents /
@@ -14,7 +13,7 @@ type Row = {
   vehicleId: string;
   vehicleNo: string;
   status: string;
-  pendingCount: number;
+  pendingCount: number | null;
   nearestDeadlineMinutes: number | null;
   incidentType: string | null;
   incidentStatus: string | null;
@@ -23,7 +22,7 @@ const rows = computed<Row[]>(() => {
   const now = ops.context ? Date.parse(ops.context.clock_time) : Date.now();
   const openIncidentByVehicle = new Map(
     ops.incidents
-      .filter((i) => i.vehicle_id)
+      .filter((i) => i.vehicle_id && i.status !== "RESOLVED")
       .map((i) => [i.vehicle_id as string, i] as const),
   );
   // Built once per recompute (not per vehicle) so looking up an order's
@@ -39,6 +38,7 @@ const rows = computed<Row[]>(() => {
   }
   return ops.fleet
     .map((v) => {
+      const inSnapshot = !!ops.context && ops.selectedVehicleId === v.vehicle_id;
       const pending = pendingByVehicle.get(v.vehicle_id) || [];
       const deadlines = pending
         .map((s) => orderByNo.get(s.order_no))
@@ -49,8 +49,8 @@ const rows = computed<Row[]>(() => {
         vehicleId: v.vehicle_id,
         vehicleNo: v.vehicle_no,
         status: v.status,
-        pendingCount: pending.length,
-        nearestDeadlineMinutes: deadlines.length ? Math.min(...deadlines) : null,
+        pendingCount: inSnapshot ? pending.length : null,
+        nearestDeadlineMinutes: inSnapshot && deadlines.length ? Math.min(...deadlines) : null,
         incidentType: incident?.event_type ?? null,
         incidentStatus: incident?.status ?? null,
       };
@@ -68,13 +68,15 @@ const rows = computed<Row[]>(() => {
 // incident, and not already unavailable: a plain "might have spare capacity"
 // signal for the dispatcher to consider manually, never an automatic suggestion.
 const medianPending = computed(() => {
-  const counts = rows.value.map((r) => r.pendingCount).sort((a, b) => a - b);
+  const counts = rows.value.map((r) => r.pendingCount).filter((count) => count !== null).sort((a, b) => a - b);
+  if (counts.length < 2) return 0;
   if (!counts.length) return 0;
   const mid = Math.floor(counts.length / 2);
   return counts.length % 2 ? counts[mid]! : (counts[mid - 1]! + counts[mid]!) / 2;
 });
 function spare(row: Row) {
   return (
+    row.pendingCount !== null &&
     !row.incidentType &&
     row.status !== "UNAVAILABLE" &&
     medianPending.value > 0 &&
@@ -92,12 +94,10 @@ function urgent(row: Row) {
       <b>按紧急程度排序 · 供人工判断调序空间，不代替审批</b>
     </div>
     <div class="fleet-board-rows">
-      <TiltCard
+      <button
         v-for="row in rows"
         :key="row.vehicleId"
-        as="button"
         type="button"
-        :max="6"
         class="fleet-board-row"
         :class="{
           alert: !!row.incidentType,
@@ -113,7 +113,7 @@ function urgent(row: Row) {
           {{ row.incidentType ? label(row.incidentType) : label(row.status) }}
         </span>
         <span class="fleet-board-pending">
-          <PackageSearch :size="13" />{{ row.pendingCount }} 单未完成
+          <PackageSearch :size="13" />{{ row.pendingCount === null ? "任务待读取" : row.pendingCount + " 单未完成" }}
         </span>
         <span v-if="row.nearestDeadlineMinutes !== null" class="fleet-board-deadline">
           最近时限 {{ Math.round(row.nearestDeadlineMinutes) }} 分钟
@@ -121,7 +121,7 @@ function urgent(row: Row) {
         <span v-if="spare(row)" class="fleet-board-spare">
           <Gauge :size="13" />可能有余力
         </span>
-      </TiltCard>
+      </button>
       <p v-if="!rows.length" class="empty-inline">暂无车队数据。</p>
     </div>
     <small class="fleet-board-note"

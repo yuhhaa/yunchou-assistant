@@ -18,7 +18,7 @@ test("武汉司机样例标注拥堵后调度员地图可见", async ({ page }) 
     }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "司机演示", exact: true }).click();
   await page.getByRole("button", { name: "上报配送异常", exact: true }).click();
   const form = page.getByRole("dialog", { name: "上报配送异常" });
@@ -52,14 +52,15 @@ test("武汉司机样例标注拥堵后调度员地图可见", async ({ page }) 
   await form.getByRole("button", { name: "提交异常", exact: true }).click();
   await expect(page.locator(".feedback.notice")).toContainText("异常已登记");
   await page.getByTitle("退出登录").click();
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "调度员演示", exact: true }).click();
+  await page.getByRole("button", { name: "高德业务地图", exact: true }).click();
   const marker = page.getByRole("button", { name: "上报拥堵 测试汉口路 · 由北向南" });
   await expect(marker).toBeVisible();
   await marker.click();
   await expect(page.locator(".amap-delivery-info")).toContainText("预计延误 18 分钟");
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
-  await expect(page.getByRole("button", { name: "执行影响分析" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "查看受影响订单" })).toBeEnabled();
   await page.getByRole("button", { name: "协同处理此异常", exact: true }).click();
   await page.getByRole("button", { name: "打开现场位置与拥堵路段", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "补充现场信息" });
@@ -76,6 +77,9 @@ test("武汉司机样例标注拥堵后调度员地图可见", async ({ page }) 
 });
 
 test("地图显示司机确认的拥堵路段并在事件解决后移除", async ({ page }) => {
+  await page.route("**/_AMapService/_status", (route) =>
+    route.fulfill({ json: { configured: true } }),
+  );
   await page.route("https://webapi.amap.com/maps?**", (route) =>
     route.fulfill({
       contentType: "application/javascript",
@@ -87,7 +91,7 @@ test("地图显示司机确认的拥堵路段并在事件解决后移除", async
   await expect(marker).toBeVisible();
   const path = await page.evaluate(() =>
     (window as any).__amapTest.lines.find(
-      (line: any) => line.strokeColor === "#e0473d" && line.showDir,
+      (line: any) => line.strokeColor === getComputedStyle(document.documentElement).getPropertyValue("--route-alert").trim() && line.showDir,
     )?.path,
   );
   expect(path).toEqual([[120, 30], [120.008, 30.002]]);
@@ -146,7 +150,7 @@ test("官方 Loader 单次加载，地图更新不重建，选择/候选/销毁�
     .poll(() =>
       page.evaluate(() =>
         (window as any).__amapTest.lines.some(
-          (l: any) => l.strokeColor === "#f5c451",
+          (l: any) => l.strokeColor === getComputedStyle(document.documentElement).getPropertyValue("--route-candidate").trim(),
         ),
       ),
     )

@@ -1,3 +1,5 @@
+import { shallowRef } from "vue";
+
 export type MapTheme = {
   id: string;
   name: string;
@@ -73,10 +75,13 @@ export const mapThemes: MapTheme[] = [
   },
 ];
 const KEY = "yunchou.mapTheme";
+export const defaultThemeId = "whitesmoke";
+export const activeTheme = shallowRef(savedTheme());
 /** Presentation only: share the map palette with the application chrome. */
 export function applyAppTheme(id: string) {
-  const selected = mapThemes.find((item) => item.id === id) || mapThemes[0]!;
+  const selected = mapThemes.find((item) => item.id === id) ?? mapThemes[1]!;
   document.documentElement.dataset.mapTheme = selected.id;
+  activeTheme.value = selected;
 }
 export function savedTheme(): MapTheme {
   const id = (() => {
@@ -86,7 +91,7 @@ export function savedTheme(): MapTheme {
       return null;
     }
   })();
-  return mapThemes.find((t) => t.id === id) || mapThemes[0]!;
+  return mapThemes.find((t) => t.id === (id ?? defaultThemeId)) ?? mapThemes[1]!;
 }
 export function saveTheme(id: string) {
   applyAppTheme(id);

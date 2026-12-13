@@ -7,12 +7,6 @@ export function locationBeacon() {
   const beacon = document.createElement("span");
   beacon.className = "amap-location-beacon";
   beacon.setAttribute("aria-hidden", "true");
-  beacon.innerHTML = `
-    <span class="amap-beacon-prism">
-      <i class="amap-beacon-facet front"></i>
-      <i class="amap-beacon-facet side"></i>
-      <i class="amap-beacon-facet top"></i>
-    </span>`;
   return beacon;
 }
 
@@ -69,7 +63,7 @@ export function markerContent(
     if (point.kind === "stop" && point.sequence != null) {
       const sequence = document.createElement("span");
       sequence.className = "amap-stop-sequence";
-      sequence.textContent = String(point.sequence).padStart(2, "0");
+      sequence.textContent = point.status === "COMPLETED" ? "✓" : String(point.sequence).padStart(2, "0");
       element.append(sequence);
     }
   }
@@ -97,7 +91,7 @@ export function infoContent(point: DeliveryMarker, preview: boolean) {
     : point.orderNo
     ? `${point.orderNo} · 停靠 ${point.sequence} · ${preview ? "方案预览，未确认生效" : "当前配送安排"}`
     : point.observedAt
-      ? "最新确认位置 · " + point.observedAt
+      ? "最近确认位置 · " + time(point.observedAt)
       : point.kind === "warehouse"
         ? "模拟仓库 / 起点"
         : "模拟配送点 · " + (point.nodeId || "");

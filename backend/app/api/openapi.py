@@ -21,6 +21,7 @@ from app.outputs import (
     MapRouteOutput,
     PlanOutput,
     QueuedOutput,
+    SpeechTranscriptionOutput,
     StatusOutput,
     ToolStatusOutput,
 )
@@ -124,6 +125,8 @@ def install_openapi(app):
                     )
                 elif suffix == "/chat":
                     output = ChatQueuedOutput
+                elif suffix == "/speech/transcriptions" and method == "post":
+                    output = SpeechTranscriptionOutput
                 elif suffix == "/conversations":
                     output = ConversationListOutput
                 elif suffix == "/conversations/{conversation_id}/messages":
@@ -165,6 +168,8 @@ def install_openapi(app):
                     operation["responses"]["201"] = response(output, "异常已保存，尚未代表解决。")
                 for code in (401, 403, 404, 409, 422, 426, 429, 500, 503, 504):
                     operation["responses"][str(code)] = response(output, "标准错误，data为null。")
+                if suffix == "/speech/transcriptions":
+                    operation["responses"]["502"] = response(output, "上游语音识别服务异常。")
                 if path in {"/api/v1/auth/login", "/api/v1/health", "/api/v1/ready"}:
                     continue
                 tool = path.startswith("/api/v1/agent-tools/")
@@ -193,7 +198,10 @@ def install_openapi(app):
                         "schema": {"type": "string", "enum": ["1.0"], "default": "1.0"},
                     }
                 )
-                if method in {"post", "put"} and path != "/api/v1/auth/task-token":
+                if method in {"post", "put"} and suffix not in {
+                    "/auth/task-token",
+                    "/speech/transcriptions",
+                }:
                     headers.append(
                         {
                             "in": "header",

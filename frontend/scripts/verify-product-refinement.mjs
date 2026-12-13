@@ -10,7 +10,7 @@ const report = [];
 const panels = [];
 async function login(page, role) {
   await page.goto(baseURL);
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: role, exact: true }).click();
 }
 async function snapshot(page, name, network) {

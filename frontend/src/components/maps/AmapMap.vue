@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch, inject } from "vue";
+import { onMounted, onBeforeUnmount, ref, watch, inject } from "vue";
 import { MapPin, RefreshCw } from "lucide-vue-next";
 import {
   loadAmap,
@@ -22,7 +22,7 @@ import MapToolbar from "./MapToolbar.vue";
 import { markerContent, infoContent } from "./mapMarkers";
 import { drawRouteLayers, type DrawnRoute } from "./routeLayers";
 import { snapToRoads } from "../../services/maps/roadSnap";
-import { mapThemes, savedTheme, saveTheme } from "./mapThemes";
+import { activeTheme, saveTheme } from "./mapThemes";
 import { createComets } from "./comets";
 import { simulatedDepots, depotContent, depotRoutes } from "./depots";
 import type { AmapPolylineLike } from "../../services/maps/amapSdk";
@@ -93,7 +93,7 @@ function pickFromMap(event: MouseEvent) {
   if (point) emit("pick", [point.getLng(), point.getLat()]);
 }
 function fit() {
-  if (!map) return;
+  if (!map || !host.value?.offsetWidth || !host.value.offsetHeight) return;
   const visible = simulationOverlays.length ? simulationOverlays : overlays;
   const preview = props.model.layers.some((layer) => layer.simulation && layer.role === "candidate");
   const width = host.value?.clientWidth || 1000;
@@ -125,11 +125,12 @@ function show(point: DeliveryMarker, focus: boolean) {
   if (focus) map.setZoomAndCenter(15, point.coordinates, immediate());
 }
 function update() {
-  if (!map || !sdk) return;
+  if (!map || !sdk || !ready.value || !host.value?.offsetWidth || !host.value.offsetHeight) return;
   info?.close();
   overlays.forEach((o) => o.setMap(null));
   const drawn: DrawnRoute[] = [];
-  overlays = drawRouteLayers(sdk, map, props.model.layers, drawn);
+  const tokens = getComputedStyle(document.documentElement);
+  overlays = drawRouteLayers(sdk, map, props.model.layers, tokens, drawn);
   simulationOverlays = drawn
     .filter(({ layer }) => layer.simulation)
     .flatMap(({ lines }) => lines);
@@ -222,7 +223,7 @@ function update() {
   if (selected) show(selected, false);
 }
 const envStyle = import.meta.env.VITE_AMAP_MAP_STYLE?.trim();
-const theme = ref(savedTheme());
+const theme = activeTheme;
 const mapStyle = ref(envStyle || theme.value.style);
 let movers: AmapPolylineLike[] = [];
 let comets: ReturnType<typeof createComets> | undefined;
@@ -265,11 +266,6 @@ async function snapRoutes(drawn: DrawnRoute[], run: number) {
     if (schematic) {
       for (const line of lines) {
         line.setPath?.(road);
-        line.setOptions?.(
-          layer.role === "original"
-            ? { strokeStyle: "dashed", strokeDasharray: [6, 8] }
-            : { strokeStyle: "solid", strokeDasharray: undefined },
-        );
       }
     }
     if (layer.role !== "original" && animate) {
@@ -279,7 +275,8 @@ async function snapRoutes(drawn: DrawnRoute[], run: number) {
         alert && layer.vehicleId
           ? props.incidentVehicleTypes?.[layer.vehicleId] === "VEHICLE_BREAKDOWN"
           : false;
-      const color = breakdown ? "#f59e0b" : alert ? "#ff4d4f" : "#22c55e";
+      const color = getComputedStyle(document.documentElement)
+        .getPropertyValue(breakdown ? "--route-third" : alert ? "--route-alert" : "--route-current").trim();
       if (props.dotsOnly) {
         (comets ||= createComets(sdk!, map!)).add(
           road,
@@ -318,7 +315,9 @@ async function snapRoutes(drawn: DrawnRoute[], run: number) {
       const road = await snapToRoads([d.coordinates, ...r.stops, d.coordinates]);
       if (!alive || run !== snapGeneration || !map) return;
       if (!road) return console.warn("[仓库车流] 道路规划失败:", r.depot);
-      (comets ||= createComets(sdk!, map!)).add(road, d.main ? "#f5c451" : "#22c55e", false, 2);
+      const color = getComputedStyle(document.documentElement)
+        .getPropertyValue(d.main ? "--route-candidate" : "--route-current").trim();
+      (comets ||= createComets(sdk!, map!)).add(road, color, false, 2);
       comets.setLite(is3d.value);
     });
     await Promise.all(jobs);
@@ -340,19 +339,9 @@ function ensureBuildings() {
   map.add?.(buildings);
   if (!is3d.value) buildings.hide?.();
 }
-// Prewarm the 3D building layer while idle so the first 2D→3D switch does not stall.
-function prewarm3d() {
-  const idle =
-    (window as unknown as { requestIdleCallback?(cb: () => void, o?: object): void })
-      .requestIdleCallback || ((cb: () => void) => setTimeout(cb, 1200));
-  idle(() => ensureBuildings(), { timeout: 3000 });
-}
-function setTheme(id: string) {
-  const next = mapThemes.find((t) => t.id === id);
-  if (!next || !map) return;
-  theme.value = next;
+watch(theme, (next) => {
   mapStyle.value = next.style;
-  saveTheme(id);
+  if (!map) return;
   map.setMapStyle?.(next.style);
   (
     map as unknown as { setOptions?(o: Record<string, unknown>): void }
@@ -362,7 +351,8 @@ function setTheme(id: string) {
     buildings = undefined;
     if (is3d.value) ensureBuildings();
   }
-}
+  update();
+});
 let transitionTimer: ReturnType<typeof setTimeout> | undefined;
 function toggle3d() {
   if (!map) return;
@@ -414,8 +404,8 @@ async function init() {
       rotateEnable: true,
       pitchEnable: true,
       showBuildingBlock: false,
-      features: ["bg", "road", "building", "point"],
-      buildingAnimation: true,
+      features: ["bg", "road", "point"],
+      buildingAnimation: false,
       skyColor: theme.value.swatch,
     });
     map.addControl(
@@ -426,16 +416,16 @@ async function init() {
       if (props.picking && !map?.containerToLngLat && point)
         emit("pick", [point.getLng(), point.getLat()]);
     });
+    for (const name of ["dragstart", "movestart", "zoomstart"])
+      map.on(name, () => comets?.setBusy(true));
+    for (const name of ["dragend", "moveend", "zoomend"])
+      map.on(name, () => comets?.setBusy(false));
     map.on("complete", () => {
-      if (!alive || run !== generation) return;
-      prewarm3d();
-      for (const name of ["dragstart", "movestart", "zoomstart"])
-        map?.on(name, () => comets?.setBusy(true));
-      for (const name of ["dragend", "moveend", "zoomend"])
-        map?.on(name, () => comets?.setBusy(false));
+      if (!alive || run !== generation || ready.value) return;
       clearTimeout(completeTimer);
       ready.value = true;
       error.value = "";
+      update();
       emit("ready");
     });
     map.on("error", () => {
@@ -449,13 +439,14 @@ async function init() {
         emit("failure", error.value);
       }
     }, 18000);
-    update();
     observer = new ResizeObserver(() => {
-      if (host.value?.offsetWidth && host.value?.offsetHeight) map?.resize?.();
+      if (!ready.value || !host.value?.offsetWidth || !host.value.offsetHeight) return;
+      map?.resize?.();
+      if (!fitted) update();
     });
     observer.observe(host.value);
     intersection = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) map?.resize?.();
+      if (ready.value && entries.some((e) => e.isIntersecting)) map?.resize?.();
     });
     intersection.observe(host.value);
   } catch (e) {
@@ -522,7 +513,7 @@ watch(
   },
 );
 onMounted(init);
-onUnmounted(() => {
+onBeforeUnmount(() => {
   alive = false;
   generation++;
   cleanup();
@@ -579,19 +570,19 @@ defineExpose({ fit });
     <div v-if="ready && model.demo" class="amap-data-notice">
       <b
         >武汉模拟配送 ·
-        {{ model.local ? "本地响应样例" : "后端 SIMULATION" }}</b
+        {{ model.local ? "本地样例" : "业务仿真" }}</b
       ><span>{{
         snapped
           ? "模拟配送路线已按高德路网贴合，仅供展示 · 非车辆实时GPS"
           : "模拟连线，不代表实际行驶道路 · 非车辆实时GPS"
       }}</span
-      ><span>{{ model.version }}</span>
+      >
     </div>
     <MapToolbar
       :ready="ready"
       :is3d="is3d"
       :theme="theme.id"
-      @theme="setTheme"
+      @theme="saveTheme"
       @toggle3d="toggle3d"
       @zoom-in="map?.zoomIn()"
       @zoom-out="map?.zoomOut()"

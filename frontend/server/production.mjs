@@ -125,7 +125,7 @@ export function createGateway(config = configuration()) {
         let size = 0;
         for await (const chunk of req) {
           size += chunk.length;
-          if (size > 1024 * 1024)
+          if (size > (req.url.split("?")[0] === "/api/v1/speech/transcriptions" ? 1400000 : 1024 * 1024))
             return json(res, 413, { error: "BODY_TOO_LARGE" });
           chunks.push(chunk);
         }

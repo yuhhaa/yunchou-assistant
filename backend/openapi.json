@@ -5,6 +5,181 @@
     "version": "1.0"
   },
   "paths": {
+    "/api/v1/speech/transcriptions": {
+      "post": {
+        "summary": "Transcribe",
+        "operationId": "transcribe_api_v1_speech_transcriptions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "成功，data包含结构化业务结果。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "标准错误，data为null。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "上游语音识别服务异常。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope[SpeechTranscriptionOutput]"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BrowserLogin": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Request-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Trace-ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Contract-Version",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1.0"
+              ],
+              "default": "1.0"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Health",
@@ -7699,6 +7874,21 @@
         "title": "RoadReport",
         "type": "object"
       },
+      "SpeechInput": {
+        "properties": {
+          "audio": {
+            "type": "string",
+            "maxLength": 1280100,
+            "minLength": 60,
+            "title": "Audio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio"
+        ],
+        "title": "SpeechInput"
+      },
       "TaskTokenInput": {
         "properties": {
           "vehicle_id": {
@@ -7900,6 +8090,96 @@
           "replayed"
         ],
         "title": "Meta",
+        "type": "object"
+      },
+      "SpeechTranscriptionOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "provider": {
+            "const": "HUAWEI_SIS",
+            "title": "Provider",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "const": true,
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "provider",
+          "requires_confirmation"
+        ],
+        "title": "SpeechTranscriptionOutput",
+        "type": "object"
+      },
+      "Envelope[SpeechTranscriptionOutput]": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpeechTranscriptionOutput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "data",
+          "error",
+          "request_id",
+          "operation_id",
+          "meta"
+        ],
+        "title": "Envelope[SpeechTranscriptionOutput]",
         "type": "object"
       },
       "Envelope[dict[str, JsonValue]]": {

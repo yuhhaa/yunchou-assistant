@@ -1,0 +1,231 @@
+:root {
+  --product-width: 1600px;
+  --product-gutter: clamp(14px, 3.15vw, 56px);
+  --product-compact: 10px;
+  --product-spacing: 18px;
+  --product-section: 28px;
+  --product-radius: 6px;
+  --product-slab: 10px;
+  --product-icon: 18px;
+  --product-line: 1.5;
+  --product-body: 14px;
+  --product-small: 12px;
+  --product-heading: clamp(27px, 2.45vw, 41px);
+  --product-z-nav: 40;
+  --product-z-drawer: 70;
+  --product-z-dialog: 95;
+  --motion-fast: 145ms;
+  --motion-enter: 220ms;
+  --motion-ease: cubic-bezier(.2,.68,.27,1);
+}
+/* The default workspaces share the same ink, sheet and route tokens. */
+:root[data-map-theme="whitesmoke"], :root[data-map-theme="grey"] {
+  --page: #f1f2ef; --surface: #fafbf8; --surface-raised: #e8ece7;
+  --text: #192c2d; --text-secondary: #35494a; --text-muted: #536363;
+  --border: #d1d9d4; --border-strong: #82948f;
+  --primary: #163e3e; --on-primary: #fff; --brand: #d9bfd2; --on-brand: #453143;
+  --selected: #dceae4; --focus: #16655f;
+  --route-current: #167169; --route-original: #647686; --route-candidate: #a05274;
+  --route-outline: #fafbf8; --scene-bg: #1c3437; --scene-rule: #546e70;
+  --scene-route: #e5bed7; --hero: #1b3738; --hero-muted: #d1e0dc;
+}
+:root[data-map-theme="grey"] {
+  --page: #edf0f2; --surface: #f9fafb; --surface-raised: #e7edf1;
+  --text: #233340; --text-secondary: #374f5f; --text-muted: #526777;
+  --primary: #27475a; --selected: #dce8ee; --focus: #346781;
+  --hero: #263d50; --scene-bg: #243b4c; --scene-rule: #5b7588;
+}
+.operations-app :where(h1,h2,h3,h4) { text-wrap: balance; }
+.operations-app :where(button,select,textarea,input,a):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.operations-app :where(.mono, .recovery-metrics dd, .overview-metrics dd) { font-variant-numeric: tabular-nums; }
+html[data-map-theme] .operations-app .app-header { min-height: 60px; padding-inline: var(--product-gutter); z-index: var(--product-z-nav); background: var(--surface); }
+.operations-app .app-header .brand { letter-spacing: -.025em; gap: 8px; }
+.operations-app .app-header .brand strong { font-weight: 800; }
+.operations-app .app-header .brand-symbol { width: 29px; height: 31px; border-radius: 5px; }
+.operations-app .app-header .brand-symbol i { height: 14px; }
+.operations-app .app-header .brand-symbol i:nth-child(2) { height: 19px; }
+.operations-app .app-header .brand-symbol i:nth-child(3) { height: 11px; }
+html .operations-app .app-header .pill-nav { background: transparent; border: 0; box-shadow: none; border-radius: 0; }
+.operations-app .app-header .pill-nav .pill-nav-lens { inset-block: auto 0; height: 2px; border: 0; border-radius: 0; background: var(--focus); }
+.operations-app .app-header .pill-nav a { min-height: 47px; font-weight: 600; }
+html .operations-app .app-header .pill-nav a.router-link-active { font-weight: 800; color: var(--text); }
+.operations-app .app-header .theme-picker select { min-height: 33px; margin: 0; }
+.operations-app > :is(.overview-main,.business-main,.driver-main) {
+  max-width: var(--product-width); padding-inline: var(--product-gutter);
+  margin-inline: auto; padding-top: clamp(16px, 2vw,32px); color: var(--text);
+}
+.operations-app :is(.page-heading,.driver-greeting) { gap: 14px; align-items: end; margin-bottom: var(--product-spacing); }
+html[data-map-theme] .operations-app :is(.page-heading,.driver-heading-copy) h1 { font-size: var(--product-heading); font-weight: 800; line-height: 1.15; letter-spacing: -.045em; }
+.operations-app .page-heading p, .operations-app .driver-heading-copy p { font-size: var(--product-body); line-height: var(--product-line); }
+.operations-app .page-heading { border-color: var(--border); padding-bottom: 15px; }
+.operations-app :where(.primary,.secondary,.quiet,.lemon-button,.route-view-switch) { font-weight: 650; }
+.operations-app :where(.primary,.secondary,.quiet,.lemon-button) > svg { flex: none; }
+html[data-map-theme] .operations-app :is(.primary,.secondary,.quiet,.lemon-button,.map-toolbar button) { border-radius: var(--product-radius); }
+html[data-map-theme] .operations-app :is(.panel,.incident-detail,.map-view,.modal,.assistant-panel) { box-shadow: none; }
+.operations-app :is(.modal-backdrop,.modal-scrim) { z-index: var(--product-z-dialog); }
+.operations-app .modal { border: 1px solid var(--border-strong); border-radius: var(--product-slab); }
+.operations-app .modal h2, .operations-app .modal h3 { letter-spacing: -.027em; }
+.operations-app .modal :is(input,select,textarea) { border-radius: var(--product-radius); }
+.operations-app .modal .dialog-actions { border-top: 1px solid var(--border); }
+.operations-app .access-brand { background: radial-gradient(ellipse at 90% 78%, color-mix(in srgb, var(--scene-route) 16%, transparent), transparent 61%), var(--scene-bg); }
+.operations-app .access-story h1 { font-weight: 750; letter-spacing: -.035em; }
+.operations-app .access-demo-options { gap: 10px; }
+.operations-app .access-demo-options button { min-height: 42px; }
+.operations-app .access-content h2 { font-size: clamp(27px, 2.25vw, 38px); font-weight: 800; }
+
+/* City overview prioritizes the map and the active event. */
+.operations-app .overview-main .operations-overview { display: block; padding: 0; }
+.operations-app .operations-overview .overview-controls { display: block; padding: 0; }
+.overview-editorial {
+  display: flex; justify-content: space-between; gap: 18px; align-items: end;
+  min-width: 0; padding: clamp(16px,1.8vw,27px); color: var(--hero-text);
+  background: var(--hero); border-left: 4px solid var(--brand); border-radius: var(--product-radius);
+}
+.overview-duty { display:flex; align-items:center; gap:8px; margin:0 0 7px; color:var(--hero-muted); font-size:12px; font-weight:700; }
+.overview-duty span { width: 7px; height:7px; border-radius:50%; background:var(--brand); }
+html[data-map-theme] .operations-app .overview-editorial h1 { color: var(--hero-text); font-size: var(--product-heading); font-weight: 800; line-height: 1.13; margin: 0; letter-spacing: -.045em; }
+.operations-app .overview-editorial .overview-description { margin: 9px 0 0; color: var(--hero-muted); }
+.overview-quick-link { font-size: 13px; display: inline-flex; align-items: center; gap: 8px; background: var(--brand); color: var(--on-brand); padding: 10px 13px; border-radius: var(--product-radius); white-space: nowrap; font-weight: 750; }
+.overview-quick-link:hover { background: color-mix(in srgb, var(--brand) 89%, var(--hero-text)); }
+.operations-app .operations-overview .overview-vehicle-card {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,4fr); gap: 0; margin-block: 12px; padding: 0;
+  border: 1px solid var(--border); background: var(--surface); border-radius: var(--product-radius);
+}
+.operations-app .overview-vehicle-label { padding: 10px 12px; flex-wrap: wrap; margin: 0; gap: 5px 6px; }
+.operations-app .overview-vehicle-label select { min-height: 32px; padding: 4px 8px; margin: 0; flex-basis: 100%; }
+.operations-app .operations-overview .overview-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; gap: 0; }
+.operations-app .operations-overview .overview-metrics > div { border: 0; border-left: 1px solid var(--border); border-radius: 0; background: transparent; padding: 12px 16px; }
+.operations-app .overview-metrics dd { color: var(--text); font-size: clamp(23px,2.3vw,36px); line-height: 1.15; font-weight: 750; }
+.operations-app .operations-overview .overview-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: end; margin: 0 0 8px; }
+.operations-app .overview-actions .secondary { min-height: 34px; padding-block: 5px; }
+.operations-app .operations-overview .overview-actions > :is(.overview-map-button,.overview-simulation-button) { width: auto; min-width: 0; flex: 0 1 auto; padding-inline: 10px; }
+.overview-board { display: grid; grid-template-columns: minmax(0,1fr) minmax(242px,23%); min-width: 0; align-items: start; gap: 12px; }
+.overview-board--story { grid-template-columns: minmax(0,1fr); }
+.operations-app .overview-main .overview-board .city-stage.overview-map-stage { width: 100%; height: clamp(485px,62vh,650px) !important; min-width: 0; border-radius: var(--product-slab); }
+.operations-app .overview-main .overview-board--story .city-stage.overview-map-stage { height: clamp(540px,75vh,740px) !important; }
+.overview-brief { min-width: 0; padding: 17px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--product-radius); }
+.overview-brief header { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:12px; margin-bottom:16px; border-bottom:1px solid var(--border); }
+.overview-brief header h2 { font-size:17px; margin:0; }
+.overview-brief header a { white-space: nowrap; font-size:12px; }
+.overview-brief-status { display:inline-flex; gap:6px; align-items:center; background:var(--warning-bg); color:var(--warning); padding:4px 6px; border-radius:4px; font-size:11px; font-weight:700; }
+.overview-brief h3 { margin:10px 0 5px; font-size:20px; }
+.overview-brief p { color:var(--text-muted); margin:0; line-height:1.55; font-size:13px; overflow-wrap:anywhere; }
+.overview-brief dl { display:grid; gap:7px; margin:16px 0 12px; }
+.overview-brief dl > div { display:flex; justify-content:space-between; gap:8px; font-size:12px; }
+.overview-brief dt { color:var(--text-muted); }
+.overview-brief dd { margin:0; font-weight:700; }
+.overview-brief .overview-brief-clear { display:flex; align-items:center; gap:8px; }
+.overview-brief-next { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding-top:14px; margin-top:16px; border-top:1px solid var(--border); color:var(--text-secondary); }
+.overview-brief-next b { font-size:13px; }
+.overview-brief-next p { font-size:11px; }
+
+/* Queue, map and event detail form one operating surface. */
+.operations-app .case-pulse { margin-bottom: 12px; border-block-color: var(--border); }
+.operations-app .dispatcher-map-workspace .incident-map-workspace { gap: 0; overflow: clip; border: 1px solid var(--border); border-radius: var(--product-slab); background: var(--surface); }
+.operations-app .dispatcher-map-workspace .incident-map-workspace :is(.incident-list,.incident-detail,.linked-orders-panel,.incident-map-main) { border: 0; border-radius: 0; background: var(--surface); box-shadow: none; }
+.operations-app .dispatcher-map-workspace .incident-map-workspace .incident-map-main { padding: 12px; border-inline: 1px solid var(--border); }
+.operations-app .dispatcher-map-workspace .incident-map-main { display: flex; flex-direction: column; gap: 9px; }
+.operations-app .dispatcher-map-workspace .incident-map-main .map-workspace-actions { order: 2; padding-block: 8px 0; margin: 0; }
+.operations-app .dispatcher-map-workspace .incident-map-main .amap-workspace { flex: 1 0 auto; }
+.operations-app .dispatcher-map-workspace .incident-map-main .route-workspace-heading { padding-block: 4px; margin: 0; }
+.operations-app .dispatcher-map-workspace .incident-map-main .route-workspace-heading select { border-radius: var(--product-radius); margin: 0; }
+.operations-app .dispatch-queue .linked-orders-panel { margin-top: 0; border-top: 1px solid var(--border) !important; }
+.operations-app .dispatcher-map-workspace .incident-list :is(.table-toolbar,.table-footer,.dispatch-rail-heading) { background: var(--surface); }
+.operations-app .dispatcher-map-workspace .incident-list tbody { padding: 0; gap: 0; }
+.operations-app .dispatcher-map-workspace .incident-list tr { padding: 9px 11px; border-radius: 0; border: 0; border-top: 1px solid var(--border); }
+.operations-app .dispatcher-map-workspace .incident-list tr.selected { border-inline-start: 3px solid var(--focus); padding-inline-start: 8px; background: var(--selected); }
+.operations-app .dispatcher-map-workspace .incident-list .search-box { border-radius: var(--product-radius); }
+.operations-app .dispatcher-map-workspace .incident-map-main .amap-workspace { border-radius: var(--product-radius); }
+.operations-app .incident-detail .detail-icon { margin-block: 9px; width: 37px; height: 37px; border-radius: 5px; }
+.operations-app .incident-detail .detail-icon svg { width: 19px; height: 19px; }
+.operations-app .incident-detail .detail-facts { display: grid; gap: 0; border-block: 1px solid var(--border); }
+html[data-map-theme] .operations-app .incident-detail .detail-facts > div { background: transparent; border-radius: 0; padding: 7px 0; gap: 7px; }
+.operations-app .incident-detail .detail-facts > div + div { border-top: 1px solid var(--border); }
+.operations-app .incident-detail .detail-actions button { justify-content: flex-start; gap: 8px; }
+.operations-app .incident-detail .detail-actions button > svg:last-child { margin-left: auto; }
+
+/* Recovery comparison and dated order evidence. */
+.operations-app :is(.recovery-event,.recovery-intake,.recovery-metrics,.plan-progress,.comparison-layout>.plan-map-column) { border-radius: var(--product-radius); }
+.operations-app .recovery-event { border-left: 3px solid var(--warning); }
+.operations-app .recovery-metrics dl { background: transparent; border: 0; border-top: 1px solid var(--border); }
+.operations-app .recovery-metrics dl > div { padding-block: 10px; }
+.operations-app .recovery-metrics dd { font-weight: 750; }
+.operations-app .candidate-tabs { padding: 0; background: transparent; }
+.operations-app .candidate-tabs button { min-height: 42px; border-inline-start: 2px solid transparent; }
+.operations-app .candidate-tabs button.active { border-inline-start-color: var(--focus); }
+.operations-app .plans-main .metrics-column { background: var(--surface); border: 1px solid var(--border); border-radius: var(--product-radius); }
+.operations-app .plans-main .plan-instrument { border-inline: 0; border-radius: 0; }
+.delivery-window { margin: 12px 16px; padding: 13px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--product-radius); }
+.delivery-window figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
+.delivery-window figcaption p { margin: 0; color: var(--text-muted); font-size: var(--product-small); }
+.delivery-window-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0; color: var(--text-secondary); font-size: 11px; }
+.delivery-window-legend span { display: flex; align-items: center; gap: 4px; }
+.delivery-window-legend i { position: relative; width: 9px; height: 9px; }
+.delivery-window-scroll { overflow-x: auto; }
+.delivery-window-grid { display: grid; grid-template-columns: minmax(128px,22%) minmax(300px,1fr); row-gap: 2px; align-items: center; min-width: 450px; }
+.window-axis { grid-column: 2; display: flex; justify-content: space-between; font: 11px "DM Mono",monospace; color: var(--text-muted); padding: 3px 0 6px; }
+.window-order { display:flex; flex-wrap:wrap; gap:1px 6px; padding:5px 6px; min-width:0; background: transparent; text-align:left; color:var(--text); border: 0; font-size:12px; }
+.window-order small { color: var(--warning); white-space:nowrap; font-size:11px; }
+.window-order[aria-pressed=true], .window-order:hover { background: var(--selected); }
+.window-track { height: 26px; border: 0; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 25%); position:relative; border-bottom:1px solid var(--border); }
+.window-track:hover, .window-track-selected { background-color: var(--selected); }
+.window-track i { position: absolute; z-index:1; display:block; translate:-50% -50%; }
+.delivery-window i.original { width:9px; height:9px; top:30%; border:2px solid var(--route-original); border-radius:50%; background:var(--surface); }
+.delivery-window i.updated { width:9px; height:9px; top:66%; background:var(--route-candidate); border-radius:50%; }
+.delivery-window i.deadline { width:2px; height:18px; top:50%; background:var(--warning); }
+.delivery-window-legend i:is(.original,.updated,.deadline) { top: auto; }
+.delivery-window-legend i.deadline { height: 11px; margin-inline: 4px; }
+.delivery-window-more { color: var(--text-muted); display:block; margin-top: 5px; }
+
+/* Driver desktop keeps routes central; mobile starts with action and task detail. */
+html[data-map-theme] .operations-app .driver-main .next-stop-card {
+  border: 0; border-left: 4px solid var(--brand); border-radius: var(--product-radius); background: var(--hero);
+}
+.operations-app .driver-main .driver-layout :is(.driver-timeline,.driver-support,.driver-feedback,.driver-adjustments) { border-radius: var(--product-radius); }
+.operations-app .driver-main .driver-layout :is(.driver-support,.driver-feedback) { border-inline: 0; border-radius: 0; }
+.operations-app .driver-main .driver-desktop-nav { background: transparent; border: 0; box-shadow: none; }
+.operations-app .driver-main .driver-desktop-nav button { border-radius: 0; }
+.operations-app .driver-main .driver-desktop-nav button.active { box-shadow: inset 0 -2px var(--focus); }
+.operations-app .driver-map-intro { border-radius: var(--product-radius); }
+.operations-app .next-stop-meta b { font-variant-numeric: tabular-nums; }
+
+/* Conversation and history use a quiet, task-scoped drawer. */
+.operations-app .assistant-panel { z-index: var(--product-z-drawer); color: var(--text); border-color: var(--border-strong); border-radius: 0; }
+.operations-app .collaboration-header { border-bottom: 1px solid var(--border); }
+.operations-app .collaboration-header b { font-size: 19px; letter-spacing: -.025em; }
+.operations-app .assistant-panel .collaboration-tools { background: var(--surface-raised); border-bottom: 1px solid var(--border); }
+.operations-app .assistant-panel .chat-feed { background: var(--surface); }
+.operations-app .assistant-panel .chat-message.user { background: var(--selected); color: var(--text); border-radius: 9px 9px 2px 9px; border: 0; }
+.operations-app .assistant-panel .chat-message.assistant { color: var(--text); border: 0; border-left: 2px solid var(--border-strong); border-radius: 0; background: var(--surface-raised); }
+.operations-app .assistant-panel .chat-compose { background: var(--surface); border-top: 1px solid var(--border); }
+.operations-app .assistant-panel .chat-compose textarea { border-radius: var(--product-radius); border-color: var(--border-strong); }
+.operations-app .conversation-history .history-item { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+.operations-app .conversation-history .history-item time { flex: 0 0 auto; }
+.operations-app .history-item[aria-current=true] { background: var(--selected); }
+.operations-app .history-filter { display: grid; gap: 4px; color: var(--text-muted); font-weight: 650; }
+.operations-app .history-filter input { margin: 0; min-height: 36px; padding-block: 5px; border-radius: var(--product-radius); }
+.operations-app .collaboration-view-tabs { display:flex; gap:8px; padding:3px 18px 0; border-bottom: 1px solid var(--border); background:var(--surface); }
+.operations-app .collaboration-view-tabs button { padding:8px 4px; background:transparent; color:var(--text-muted); border:0; border-bottom:2px solid transparent; font-weight:650; font-size:13px; }
+.operations-app .collaboration-view-tabs button[aria-pressed=true] { color:var(--text); border-color:var(--focus); }
+
+@media(max-width: 1020px) {
+  .overview-board { grid-template-columns: minmax(0,1fr); }
+  .overview-brief { padding: 13px; }
+  .operations-app .dispatcher-map-workspace .incident-map-workspace .incident-map-main { border-inline-end: 0; }
+}
+@media(max-width: 720px) {
+  .operations-app .app-header .pill-nav .pill-nav-lens { display: none; }
+  html .operations-app .app-header .pill-nav.open { background: var(--surface); border: 1px solid var(--border); }
+  .overview-editorial { align-items: start; flex-direction: column; }
+  .operations-app .operations-overview .overview-vehicle-card { grid-template-columns: minmax(0,1fr); }
+  .operations-app .operations-overview .overview-metrics > div { border-top:1px solid var(--border); padding:8px 9px; }
+  .operations-app .operations-overview .overview-metrics > div:first-child { border-left:0; }
+  .operations-app .overview-main .overview-board .city-stage.overview-map-stage { height: 440px !important; }
+  .operations-app .overview-main .overview-board--story .city-stage.overview-map-stage { height: 640px !important; }
+  .operations-app .dispatcher-map-workspace .incident-map-workspace .incident-map-main { border-inline:0; border-block: 1px solid var(--border); }
+  .operations-app .driver-main > .driver-greeting { align-items: start; }
+  .delivery-window { margin: 10px 7px; padding: 9px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .operations-app :is(.pill-nav-lens,.collaboration-view-tabs button,.overview-quick-link) { transition: none; }
+}

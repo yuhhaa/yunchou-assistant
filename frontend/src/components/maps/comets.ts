@@ -100,11 +100,6 @@ export function createComets(_sdk: AmapSDK, map: AmapInstance) {
       const head: [number, number] = [pts[pts.length - 1]!.x, pts[pts.length - 1]!.y];
       if (head[0] < -60 || head[1] < -60 || head[0] > w + 60 || head[1] > h + 60) continue;
       const mid = (i: number) => ({ x: (pts[i]!.x + pts[i + 1]!.x) / 2, y: (pts[i]!.y + pts[i + 1]!.y) / 2 });
-      // soft wide glow: one smooth path (quadratic curves through segment midpoints)
-      ctx.beginPath(); ctx.moveTo(pts[0]!.x, pts[0]!.y);
-      for (let i = 1; i < pts.length - 1; i++) { const m = mid(i); ctx.quadraticCurveTo(pts[i]!.x, pts[i]!.y, m.x, m.y); }
-      ctx.lineTo(head[0], head[1]);
-      ctx.lineJoin = "round"; ctx.strokeStyle = rgba(c.color, 0.1); ctx.lineWidth = 10; ctx.stroke();
       // tapered gradient trail, drawn piece by piece along the same smooth curve
       let start = { x: pts[0]!.x, y: pts[0]!.y };
       for (let i = 1; i < pts.length; i++) {
@@ -117,16 +112,16 @@ export function createComets(_sdk: AmapSDK, map: AmapInstance) {
         ctx.lineWidth = 0.8 + 4.2 * k * k; ctx.stroke();
         start = end;
       }
-      // head: halo + hot core (+ alert pulse)
-      const breathe = 1 + 0.25 * Math.sin(t * 4 + c.phase);
-      const g = ctx.createRadialGradient(head[0], head[1], 0, head[0], head[1], 13 * breathe);
-      g.addColorStop(0, rgba(c.color, 0.85)); g.addColorStop(1, rgba(c.color, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(head[0], head[1], 13 * breathe, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(head[0], head[1], 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c.color;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(head[0], head[1], 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       if (c.alert) {
         const k = (t * 0.9 + c.phase) % 1;
         ctx.strokeStyle = rgba(c.color, 0.7 * (1 - k)); ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(head[0], head[1], 6 + 18 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(head[0], head[1], 5 + 8 * k, 0, Math.PI * 2); ctx.stroke();
       }
     }
   }
@@ -137,6 +132,16 @@ export function createComets(_sdk: AmapSDK, map: AmapInstance) {
     if (!paused) for (const c of list) c.offset = (c.offset + c.speed * dt) % c.total;
     draw(now); // always redraw so the canvas follows drag/zoom/pitch
   }
+  function updateLoop() {
+    if (paused || document.hidden) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      last = 0;
+    } else if (list.length && !raf) {
+      raf = requestAnimationFrame(frame);
+    }
+  }
+  document.addEventListener("visibilitychange", updateLoop);
   return {
     add(road: LngLat[], color: string, alert: boolean, count = 4) {
       if (road.length < 2) return;
@@ -153,14 +158,15 @@ export function createComets(_sdk: AmapSDK, map: AmapInstance) {
           trail: Math.min(total * 0.12, 2600),
           phase: Math.random() * 6.28,
         });
-      if (!raf) raf = requestAnimationFrame(frame);
+      updateLoop();
     },
-    pause() { paused = true; },
-    resume() { paused = false; },
+    pause() { paused = true; updateLoop(); },
+    resume() { paused = false; updateLoop(); },
     setLite(_on: boolean) { /* trails stay on; canvas is cheap */ },
     setBusy(_busy: boolean) { /* keep animating; canvas follows the camera */ },
     stop() {
       cancelAnimationFrame(raf); raf = 0;
+      document.removeEventListener("visibilitychange", updateLoop);
       list.length = 0;
       canvas.remove();
     },

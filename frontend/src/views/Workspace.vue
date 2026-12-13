@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onUnmounted, nextTick } from "vue";
+import { computed, defineAsyncComponent, ref, watch, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   ArrowRight,
@@ -29,7 +29,8 @@ import {
   RefreshCw,
 } from "lucide-vue-next";
 import { useOps } from "../stores/ops";
-import { label, time, number } from "../lib/format";
+import { label, time } from "../lib/format";
+import { distance, incidentName, minutes, vehicleName } from "../lib/presentation";
 import RouteTimeline from "../components/RouteTimeline.vue";
 import PlanExplanation from "../components/PlanExplanation.vue";
 import ApprovalReview from "../components/ApprovalReview.vue";
@@ -40,18 +41,23 @@ import SimulationDispatch from "../components/maps/SimulationDispatch.vue";
 import CasePulse from "../components/design/CasePulse.vue";
 import FleetBoard from "../components/design/FleetBoard.vue";
 import FleetDecision from "../components/design/FleetDecision.vue";
+import TiltCard from "../components/design/TiltCard.vue";
 import RoadAlert from "../components/design/RoadAlert.vue";
 import ProcessLedger from "../components/design/ProcessLedger.vue";
 import IncidentTimeline from "../components/design/IncidentTimeline.vue";
 import RiskRibbon from "../components/design/RiskRibbon.vue";
 import PlanInstrument from "../components/design/PlanInstrument.vue";
 import DeliveryProgress from "../components/design/DeliveryProgress.vue";
-import TiltCard from "../components/design/TiltCard.vue";
+import RecoveryIntake from "../components/design/RecoveryIntake.vue";
+import PlanProgress from "../components/design/PlanProgress.vue";
+import DeliveryWindowChart from "../components/design/DeliveryWindowChart.vue";
 import { useDeliveryMaps } from "../composables/useDeliveryMaps";
 import { useFleetRoutes } from "../composables/useFleetRoutes";
 import type { Incident, Schema } from "../api/types";
 import type { LngLat } from "../services/maps/amapSdk";
 import { canUpdateRoadReport } from "../services/maps/congestion";
+const CityScene = defineAsyncComponent(() => import("../components/design/CityScene.vue"));
+const OrderSequence = defineAsyncComponent(() => import("../components/design/OrderSequence.vue"));
 const ops = useOps(),
   route = useRoute(),
   router = useRouter();
@@ -74,8 +80,43 @@ const eventType = ref<
   windowStart = ref(""),
   windowEnd = ref("");
 const selectedOrder = ref("");
+const orderImpactSummary = computed(() => {
+  const analysis = ops.analysis;
+  if (!analysis) return;
+  return {
+    affected: analysis.risk_order_count,
+    maximum: analysis.order_impacts.length
+      ? Math.max(...analysis.order_impacts.map(({ delay_minutes }) => delay_minutes))
+      : null,
+    missed: analysis.order_impacts.filter((impact) => {
+      if (impact.risk_type === "NONE") return false;
+      const eta = Date.parse(impact.updated_eta ?? "");
+      const deadline = Date.parse(impact.latest_arrival ?? "");
+      return Number.isFinite(eta) && Number.isFinite(deadline) && eta > deadline;
+    }).length,
+  };
+});
+const overviewBusiness = computed(() => {
+  const event = ops.workspace?.incident;
+  const analysis = ops.analysis;
+  if (!event || !analysis || analysis.incident_id !== event.incident_id) return;
+  const plan = ops.selectedPlan;
+  const matching = plan && plan.analysis_id === analysis.analysis_id && !ops.expired(plan) ? plan : null;
+  const metrics = matching?.metrics;
+  return {
+    event: incidentName(event),
+    example: ops.mode === "demo",
+    affected: analysis.risk_order_count,
+    delay: metrics ? minutes(metrics.total_delay_minutes) : undefined,
+    distance: metrics ? distance(metrics.extra_distance_m) : undefined,
+    changes: metrics?.changed_order_count,
+    constraints: matching?.constraints.passed,
+  };
+});
 const overviewMap = ref<HTMLElement>();
+const overviewView = ref<"story" | "map">("map");
 function toggleOverviewTool(tool: "simulation" | "network") {
+  overviewView.value = "map";
   if (tool === "simulation") {
     simulationOpen.value = !simulationOpen.value;
     showNetwork.value = false;
@@ -89,6 +130,11 @@ function toggleOverviewTool(tool: "simulation" | "network") {
   ) {
     overviewMap.value?.scrollIntoView({ block: "start" });
   }
+}
+function showOverviewStory() {
+  overviewView.value = "story";
+  simulationOpen.value = false;
+  showNetwork.value = false;
 }
 const includeRoad = ref(false);
 const roadReport = ref<Schema["RoadReport"] | null>(null);
@@ -145,6 +191,14 @@ const resolvedHistoryCount = computed(
 const selectedStop = ref("");
 const p = computed(() => ops.selectedPlan),
   inc = computed(() => ops.workspace?.incident);
+const recoveryEventStatus = computed(() => {
+  if (inc.value?.status !== "READY_FOR_ANALYSIS") return label(inc.value?.status);
+  if (p.value?.status === "PENDING_APPROVAL" && !ops.expired(p.value)) return "待调度审批";
+  return orderImpactSummary.value ? "影响已分析" : label(inc.value.status);
+});
+const comparablePlans = computed(() => ops.workspace?.plans.filter((candidate) =>
+  candidate.plan_group_id === p.value?.plan_group_id && candidate.snapshot_id === p.value?.snapshot_id,
+) ?? []);
 const canCompareRoad = computed(() => ops.mode === "api" && !!inc.value?.road_report);
 const comparison = computed(() => ops.analysis?.road_comparison);
 const staleRoadLocation = computed(() => {
@@ -249,24 +303,34 @@ const filteredIncidents = computed(() =>
           .includes(ops.search.toLowerCase())),
   ),
 );
-const metricRows = computed(() =>
-  p.value
-    ? [
-        ["预计总延误", p.value.metrics.total_delay_minutes, "min"],
-        ["变更订单", p.value.metrics.changed_order_count, "单"],
-        ["改派车辆订单", p.value.metrics.reassigned_order_count, "单"],
-        ["停靠顺序逆序数", p.value.metrics.sequence_inversion_count, "次"],
-        [
-          "额外里程",
-          p.value.metrics.extra_distance_m === null
-            ? null
-            : p.value.metrics.extra_distance_m / 1000,
-          "km",
-        ],
-        ["仍有风险的订单", p.value.metrics.late_order_count, "单"],
-      ]
-    : [],
-);
+const metricRows = computed(() => {
+  if (!p.value) return [];
+  const { metrics, explanation } = p.value;
+  const extra = metrics.extra_distance_m;
+  const baseline = p.value.status !== "ACTIVE" && explanation?.comparison_available ? explanation : undefined;
+  return [
+    { title: "预计总延误", value: metrics.total_delay_minutes, unit: "分钟", baseline: baseline?.baseline_total_delay_minutes },
+    { title: "额外里程", value: extra != null && extra < 0 ? `−${distance(-extra)}` : distance(extra) },
+    { title: "变更订单", value: metrics.changed_order_count, unit: "单" },
+    { title: "配送顺序调整", value: metrics.sequence_inversion_count, unit: "次" },
+    { title: "改派车辆订单", value: metrics.reassigned_order_count, unit: "单" },
+    { title: "预计迟到订单", value: metrics.late_order_count, unit: "单", baseline: baseline?.baseline_late_order_count },
+  ];
+});
+const comparisonVehicles = computed(() => new Set([
+  inc.value?.vehicle_id,
+  ...(p.value?.changes.flatMap(({ from_vehicle_id, to_vehicle_id }) => [from_vehicle_id, to_vehicle_id]) ?? []),
+]));
+const sequenceBaseline = computed(() => ops.context?.route_stops.filter((stop) => comparisonVehicles.value.has(stop.vehicle_id)) ?? []);
+const sequenceCandidate = computed(() => p.value?.target_routes.filter((stop) => comparisonVehicles.value.has(stop.vehicle_id)) ?? []);
+const planDeliveryComplete = computed(() => {
+  if (p.value?.status !== "ACTIVE" || !p.value.target_routes.length) return false;
+  const liveStops = new Map(ops.context?.route_stops.map((stop) => [stop.stop_id, stop]));
+  return p.value.target_routes.every((expected) => {
+    const live = liveStops.get(expected.stop_id);
+    return live?.order_no === expected.order_no && live.vehicle_id === expected.vehicle_id && live.status === "COMPLETED";
+  });
+});
 const preserved = computed(
   () =>
     targetStops.value.filter(
@@ -419,7 +483,7 @@ function scrollDriver(tab: string) {
   document
     .getElementById(
       tab === "today"
-        ? "driver-today"
+        ? "driver-next"
         : tab === "route"
           ? "driver-map"
           : "driver-feedback",
@@ -446,7 +510,16 @@ watch(
 );
 function nodeName(order: string | undefined) {
   const o = ops.context?.orders.find((o) => o.order_no === order);
-  return String(o?.facts?.name || o?.delivery_node_id || "等待任务");
+  if (typeof o?.facts?.name === "string" && o.facts.name.trim()) return o.facts.name;
+  return order ? "配送订单" : "暂无下一站";
+}
+function displayVehicle(id: string | null | undefined) {
+  return vehicleName(ops.fleet.find((vehicle) => vehicle.vehicle_id === id) ??
+    ops.context?.vehicles.find((vehicle) => vehicle.vehicle_id === id) ??
+    (id ? { vehicle_id: id } : undefined));
+}
+async function choosePlanIncident(id: string) {
+  await ops.guard(() => ops.openIncident(id));
 }
 async function selectIncident(id: string) {
   showTimeline.value = false;
@@ -639,16 +712,22 @@ onUnmounted(() => {
 </script>
 <template>
   <main v-if="route.path === '/overview'" class="overview-main">
-    <section class="overview-hero" aria-labelledby="overview-title">
+    <section class="overview-hero operations-overview" aria-labelledby="overview-title">
       <div class="overview-controls">
-        <h1 id="overview-title">城市配送<span>总览</span></h1>
-        <p class="overview-description">
-          查看车队任务、规划模拟配送路线，或进入工作台处理异常。
-        </p>
+        <div class="overview-editorial">
+          <div>
+            <p class="overview-duty"><span aria-hidden="true" />配送运营</p>
+            <h1 id="overview-title">城市总览</h1>
+            <p class="overview-description">查看车队配送进度，处理影响交付的事件。</p>
+          </div>
+          <RouterLink to="/incidents" class="overview-quick-link">
+            进入异常工作台 <ArrowUpRight :size="17" />
+          </RouterLink>
+        </div>
         <TiltCard class="overview-vehicle-card" aria-label="配送任务摘要">
           <label v-if="ops.fleet.length" class="overview-vehicle-label">
             <Truck :size="17" aria-hidden="true" />
-            <span>车辆范围</span>
+            <span>关注车辆</span>
             <select
               :value="ops.selectedVehicleId"
               aria-label="选择配送车辆"
@@ -659,7 +738,7 @@ onUnmounted(() => {
                 :key="v.vehicle_id"
                 :value="v.vehicle_id"
               >
-                {{ v.vehicle_no }} / {{ v.vehicle_id }}
+                {{ vehicleName(v) }}
               </option>
             </select>
           </label>
@@ -675,15 +754,15 @@ onUnmounted(() => {
               </dd>
             </div>
             <div>
-              <dt>授权异常</dt>
-              <dd>{{ ops.incidents.length }}</dd>
+              <dt>未关闭异常</dt>
+              <dd>{{ ops.incidents.filter((event) => event.status !== "RESOLVED").length }}</dd>
             </div>
           </dl>
         </TiltCard>
         <div class="overview-actions">
           <button
             type="button"
-            class="primary overview-simulation-button"
+            class="secondary overview-simulation-button"
             :aria-expanded="simulationOpen"
             @click="toggleOverviewTool('simulation')"
           >
@@ -697,14 +776,22 @@ onUnmounted(() => {
           >
             配送任务与地图 <ArrowUpRight :size="16" />
           </button>
-          <RouterLink to="/incidents" class="text-link overview-incidents-link">
-            进入异常工作台 <ArrowUpRight :size="15" />
-          </RouterLink>
         </div>
       </div>
-      <div ref="overviewMap" class="city-stage overview-map-stage">
-        <SimulationDispatch v-model:open="simulationOpen" v-slot="simulation">
+      <div class="overview-board" :class="{ 'overview-board--story': overviewView === 'story' }">
+      <div ref="overviewMap" class="city-stage overview-map-stage" :class="{ 'overview-map-stage--story': overviewView === 'story' }">
+        <div class="overview-view-switch" aria-label="城市视图">
+          <button type="button" :aria-pressed="overviewView === 'map'" @click="overviewView = 'map'">
+            高德业务地图
+          </button>
+          <button type="button" :aria-pressed="overviewView === 'story'" @click="showOverviewStory">
+            沉浸式配送
+          </button>
+        </div>
+        <CityScene v-if="overviewView === 'story'" :business="overviewBusiness" />
+        <SimulationDispatch v-else v-model:open="simulationOpen" v-slot="simulation">
           <div
+            v-if="!showNetwork"
             class="overview-live-map"
             :class="{ 'simulated-traffic': showSimulatedTraffic }"
           >
@@ -735,24 +822,24 @@ onUnmounted(() => {
               :compact="true"
               :inspect="false"
               :dots-only="showSimulatedTraffic || showRealFleetTraffic"
-              title="城市实时配送"
+              title="城市配送地图"
             />
           </div>
         </SimulationDispatch>
-        <div class="stage-topline">
+        <div v-if="overviewView === 'map'" class="stage-topline">
           <span><span class="status-dot" /> 配送地图</span
           ><span
             >{{ time(ops.context?.clock_time) }}
             <span class="thin">业务时间</span></span
           >
         </div>
-        <div class="city-bottom">
+        <div v-if="overviewView === 'map'" class="city-bottom">
           <span
-            ><i /> {{ ops.mode === "demo" ? "独立演示数据" : "后端业务仿真" }} ·
+            ><i /> {{ ops.mode === "demo" ? "独立演示数据" : ops.context?.clock_mode === "SIMULATION" ? "后端业务仿真" : "业务服务数据" }} ·
             {{
               showRealFleetTraffic
                 ? "车流为路线示意，车辆位置以业务记录为准"
-                : "所有路线以配送快照为准"
+                : "配送路线以当前任务记录为准"
             }}</span
           >
         </div>
@@ -795,30 +882,25 @@ onUnmounted(() => {
           />
         </aside>
       </div>
-    </section>
-    <section class="overview-strip">
-      <div class="strip-title">
-        <h2>待处理异常</h2>
-      </div>
-      <div class="strip-event" v-if="inc">
-        <span class="event-icon"><TriangleAlert :size="23" /></span>
-        <div>
-          <div class="inline-labels">
-            <b>{{ label(inc.event_type) }}</b
-            ><span class="badge warning">{{ label(inc.status) }}</span>
-          </div>
-          <p>{{ inc.vehicle_id }} <span>·</span> {{ inc.description }}</p>
+      <aside v-if="overviewView === 'map'" class="overview-brief" aria-label="运营待办">
+        <header><h2>运营待办</h2><RouterLink to="/incidents" class="text-link">查看全部 <ArrowUpRight :size="13" /></RouterLink></header>
+        <template v-if="inc && inc.status !== 'RESOLVED'">
+          <span class="overview-brief-status"><TriangleAlert :size="16" />{{ label(inc.status) }}</span>
+          <h3>{{ label(inc.event_type) }}</h3>
+          <p>{{ inc.description }}</p>
+          <dl>
+            <div><dt>关联车辆</dt><dd>{{ displayVehicle(inc.vehicle_id) }}</dd></div>
+            <div><dt>上报时间</dt><dd>{{ time(inc.reported_at) }}</dd></div>
+          </dl>
+          <RouterLink to="/incidents" class="secondary" aria-label="处置当前异常">查看事件 <ArrowRight :size="16" /></RouterLink>
+        </template>
+        <p v-else class="overview-brief-clear"><CheckCircle2 :size="17" />当前所选事件没有待处置事项</p>
+        <div class="overview-brief-next">
+          <Route :size="18" />
+          <div><b>恢复方案</b><p>对照配送变化与审批进度</p></div>
+          <RouterLink to="/plans" class="icon-button" aria-label="查看恢复方案"><ArrowUpRight :size="17" /></RouterLink>
         </div>
-        <RouterLink
-          to="/incidents"
-          class="round-arrow"
-          aria-label="处置当前异常"
-          ><ArrowUpRight :size="24"
-        /></RouterLink>
-      </div>
-      <div v-else class="strip-event">
-        <CheckCircle2 :size="25" />
-        <p>当前没有授权范围内的异常事件。</p>
+      </aside>
       </div>
     </section>
     <FleetBoard
@@ -826,16 +908,6 @@ onUnmounted(() => {
       @select="selectFleetVehicle"
     />
     <RoadAlert v-if="!ops.isDriver" @select="selectIncident" />
-    <section class="overview-secondary">
-      <div>
-        <Route :size="23" />
-        <h3>恢复方案</h3>
-        <p>查看候选的任务调整、约束检查和审批状态。</p>
-      </div>
-      <RouterLink to="/plans" class="secondary"
-        >查看恢复方案 <ArrowRight :size="17"
-      /></RouterLink>
-    </section>
   </main>
   <main
     v-else-if="route.path === '/incidents'"
@@ -843,10 +915,8 @@ onUnmounted(() => {
   >
     <div class="page-heading">
       <div>
-        <h1>
-          异常工作台<span class="count-tag">{{ ops.incidents.length }}</span>
-        </h1>
-        <p>选择异常查看影响、生成方案并确认后续处置。</p>
+        <h1>异常工作台</h1>
+        <p>从事件队列定位受影响车辆，核对订单后安排处置。</p>
       </div>
       <button class="primary" @click="beginReport">
         <Plus :size="17" /> 登记异常
@@ -855,10 +925,135 @@ onUnmounted(() => {
     <CasePulse :incidents="ops.incidents" @select="selectIncident" />
     <div class="dispatcher-map-workspace">
       <section class="incident-map-workspace" aria-label="异常处置路线工作区">
+        <aside class="dispatch-queue" aria-label="事件队列及相关任务">
+          <section class="incident-list panel">
+            <div class="dispatch-rail-heading">
+              <h2>事件队列</h2>
+              <span>{{ ops.incidents.filter((event) => event.status !== "RESOLVED").length }} 件未关闭</span>
+            </div>
+            <div class="table-toolbar">
+              <div class="filter-tabs">
+                <button
+                  :class="{ active: filter === 'ALL' }"
+                  @click="filter = 'ALL'"
+                >
+                  全部事件</button
+                ><button
+                  :class="{ active: filter === 'ROAD_DELAY' }"
+                  @click="filter = 'ROAD_DELAY'"
+                >
+                  道路延误</button
+                ><button
+                  :class="{ active: filter === 'MANUAL' }"
+                  @click="filter = 'MANUAL'"
+                >
+                  人工处理
+                </button>
+              </div>
+              <label class="search-box"
+                ><Search :size="16" /><input
+                  v-model="ops.search"
+                  placeholder="搜索事件、车辆"
+                  aria-label="搜索异常"
+              /></label>
+            </div>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>异常事件 / 车辆</th>
+                    <th>类型</th>
+                    <th>处理进度</th>
+                    <th>上报时间</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="item in filteredIncidents"
+                    :key="item.incident_id"
+                    :class="{ selected: item.incident_id === inc?.incident_id }"
+                    @click="selectIncident(item.incident_id)"
+                    tabindex="0"
+                    @keydown.enter="selectIncident(item.incident_id)"
+                  >
+                    <td>
+                      <b :title="item.incident_id">{{ incidentName(item) }}</b
+                      ><small :title="item.vehicle_id"><Truck :size="12" /> {{ displayVehicle(item.vehicle_id) }}</small>
+                    </td>
+                    <td>{{ label(item.event_type) }}</td>
+                    <td>
+                      <span
+                        class="badge"
+                        :class="
+                          item.status === 'MANUAL_REVIEW' ? 'danger' : 'warning'
+                        "
+                        >{{ label(item.status) }}</span
+                      >
+                    </td>
+                    <td class="mono">{{ time(item.reported_at) }}</td>
+                    <td>
+                      <button
+                        class="icon-button"
+                        :aria-label="'查看异常 ' + incidentName(item)"
+                        @click.stop="selectIncident(item.incident_id)"
+                      >
+                        <ChevronRight :size="17" />
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="!filteredIncidents.length" class="empty-state">
+              <CheckCircle2 :size="28" />
+              <h3>没有匹配的异常</h3>
+              <p>调整筛选，或登记新的配送异常。</p>
+            </div>
+            <footer class="table-footer">
+              {{ filteredIncidents.length }} 件符合筛选条件
+            </footer>
+          </section>
+          <aside class="linked-orders-panel">
+            <div class="linked-orders-title">
+              <h3>车辆任务</h3>
+              <span>{{ displayVehicle(mapVehicle) }}</span>
+            </div>
+            <button
+              v-for="o in ops.context?.orders"
+              :key="o.order_no"
+              class="linked-order"
+              :class="{
+                selected: selectedOrder === o.order_no,
+                risk: riskOrders.includes(o.order_no),
+              }"
+              @click="selectOrder(o.order_no)"
+            >
+              <span class="linked-order-dot" />
+              <div>
+                <b :title="o.delivery_node_id">{{ nodeName(o.order_no) }}</b
+                ><small>{{ o.order_no }}</small>
+              </div>
+              <span>{{
+                riskOrders.includes(o.order_no) ? "受影响" : label(o.status)
+              }}</span
+              ><ChevronRight :size="14" />
+            </button>
+            <p v-if="!ops.context?.orders.length" class="empty-inline">
+              当前车辆没有授权订单。
+            </p>
+            <div class="linked-orders-note">
+              <ShieldCheck :size="16" />
+              <p>
+                点击配送单，在地图上查看对应站点。
+              </p>
+            </div>
+          </aside>
+        </aside>
         <div class="incident-map-main">
           <div class="route-workspace-heading">
             <div>
-              <h2>{{ mapScope || "全部车辆" }}</h2>
+              <h2>{{ mapScope ? displayVehicle(mapScope) : "车队配送地图" }}</h2>
             </div>
             <label
               >选择车辆<select
@@ -874,7 +1069,7 @@ onUnmounted(() => {
                   :key="v.vehicle_id"
                   :value="v.vehicle_id"
                 >
-                  {{ v.vehicle_no }} / {{ v.vehicle_id }}
+                  {{ vehicleName(v) }}
                 </option>
               </select></label
             >
@@ -892,7 +1087,7 @@ onUnmounted(() => {
               >
                 <option value="">当前路线</option>
                 <option
-                  v-for="plan in ops.workspace.plans"
+                  v-for="(plan, index) in ops.workspace.plans"
                   :key="plan.plan_id"
                   :value="plan.plan_id"
                   :disabled="
@@ -902,7 +1097,7 @@ onUnmounted(() => {
                     )
                   "
                 >
-                  {{ plan.plan_id }} · {{ label(plan.status) }}
+                  方案 {{ index + 1 }} · {{ label(plan.status) }}
                 </option>
               </select></label
             ><button
@@ -913,7 +1108,7 @@ onUnmounted(() => {
             >
               刷新道路路由</button
             ><small v-if="ops.context?.routing_ready !== true"
-              >真实道路服务待验收，不自动刷新</small
+              >道路路线暂不可刷新</small
             ><small v-if="ops.mapRouting"
               >路由版本 {{ ops.mapRouting.routing_version }} ·
               {{ ops.mapRouting.node_count }} 节点（计划状态未改变）</small
@@ -961,143 +1156,26 @@ onUnmounted(() => {
             title="武汉配送地图"
           />
         </div>
-        <aside class="linked-orders-panel">
-          <div class="linked-orders-title">
-            <h3>车辆任务</h3>
-            <span>{{ mapVehicle }} / 当前快照</span>
-          </div>
-          <button
-            v-for="o in ops.context?.orders"
-            :key="o.order_no"
-            class="linked-order"
-            :class="{
-              selected: selectedOrder === o.order_no,
-              risk: riskOrders.includes(o.order_no),
-            }"
-            @click="selectOrder(o.order_no)"
-          >
-            <span class="linked-order-dot" />
-            <div>
-              <b>{{ nodeName(o.order_no) }}</b
-              ><small>{{ o.order_no }} · {{ o.delivery_node_id }}</small>
-            </div>
-            <span>{{
-              riskOrders.includes(o.order_no) ? "受影响" : label(o.status)
-            }}</span
-            ><ChevronRight :size="14" />
-          </button>
-          <p v-if="!ops.context?.orders.length" class="empty-inline">
-            当前车辆没有授权订单。
-          </p>
-          <div class="linked-orders-note">
-            <ShieldCheck :size="16" />
-            <p>
-              武汉模拟配送采用授权点位与示意虚线；无实时车辆GPS，距离和ETA仍以业务分析为准。
-            </p>
-          </div>
-        </aside>
-      </section>
-      <div class="workspace-layout">
-        <section class="incident-list panel">
-          <div class="table-toolbar">
-            <div class="filter-tabs">
-              <button
-                :class="{ active: filter === 'ALL' }"
-                @click="filter = 'ALL'"
-              >
-                全部事件</button
-              ><button
-                :class="{ active: filter === 'ROAD_DELAY' }"
-                @click="filter = 'ROAD_DELAY'"
-              >
-                道路延误</button
-              ><button
-                :class="{ active: filter === 'MANUAL' }"
-                @click="filter = 'MANUAL'"
-              >
-                人工处理
-              </button>
-            </div>
-            <label class="search-box"
-              ><Search :size="16" /><input
-                v-model="ops.search"
-                placeholder="搜索事件、车辆"
-                aria-label="搜索异常"
-            /></label>
-          </div>
-          <div class="data-table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>异常事件 / 车辆</th>
-                  <th>类型</th>
-                  <th>处理进度</th>
-                  <th>上报时间</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="item in filteredIncidents"
-                  :key="item.incident_id"
-                  :class="{ selected: item.incident_id === inc?.incident_id }"
-                  @click="selectIncident(item.incident_id)"
-                  tabindex="0"
-                  @keydown.enter="selectIncident(item.incident_id)"
-                >
-                  <td>
-                    <b>{{ item.incident_id }}</b
-                    ><small><Truck :size="12" /> {{ item.vehicle_id }}</small>
-                  </td>
-                  <td>{{ label(item.event_type) }}</td>
-                  <td>
-                    <span
-                      class="badge"
-                      :class="
-                        item.status === 'MANUAL_REVIEW' ? 'danger' : 'warning'
-                      "
-                      >{{ label(item.status) }}</span
-                    >
-                  </td>
-                  <td class="mono">{{ time(item.reported_at) }}</td>
-                  <td>
-                    <button
-                      class="icon-button"
-                      :aria-label="'查看异常 ' + item.incident_id"
-                      @click.stop="selectIncident(item.incident_id)"
-                    >
-                      <ChevronRight :size="17" />
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div v-if="!filteredIncidents.length" class="empty-state">
-            <CheckCircle2 :size="28" />
-            <h3>没有匹配的异常</h3>
-            <p>调整筛选，或登记新的配送异常。</p>
-          </div>
-          <footer class="table-footer">
-            {{ filteredIncidents.length }} 个授权事件
-            <span>版本与状态均来自业务服务</span>
-          </footer>
-        </section>
         <aside class="incident-detail panel" v-if="inc">
           <header>
             <span class="eyebrow">事件详情</span
-            ><span class="mono">V{{ inc.incident_version }}</span>
+            ><span :title="inc.incident_id">{{ time(inc.reported_at) }} 上报</span>
           </header>
           <span class="detail-icon"><TriangleAlert :size="26" /></span>
-          <h2>{{ label(inc.event_type) }}</h2>
-          <p class="detail-description">{{ inc.description }}</p>
+          <div :key="inc.incident_id" class="incident-focus-copy">
+            <h2>{{ label(inc.event_type) }}</h2>
+            <p class="detail-description">{{ inc.description }}</p>
+          </div>
           <div class="detail-facts">
             <div>
-              <span>关联车辆</span><b>{{ inc.vehicle_id }}</b>
+              <span>关联车辆</span><b :title="inc.vehicle_id">{{ displayVehicle(inc.vehicle_id) }}</b>
             </div>
             <div>
               <span>预计现场延误</span
-              ><b>{{ number(inc.delay_minutes) }} <small>min</small></b>
+              ><b>{{ minutes(inc.delay_minutes) }}</b>
+            </div>
+            <div v-if="orderImpactSummary">
+              <span>可能错过收货时间</span><b>{{ orderImpactSummary.missed }} 单</b>
             </div>
             <div>
               <span>受影响订单</span
@@ -1116,7 +1194,7 @@ onUnmounted(() => {
           <div v-if="inc.road_report" class="detail-facts">
             <div>
               <span>拥堵路段</span
-              ><b
+                ><b
                 >{{ inc.road_report.congestion.road_name }} ·
                 {{ inc.road_report.congestion.direction }}</b
               >
@@ -1133,6 +1211,70 @@ onUnmounted(() => {
             <p v-if="staleRoadLocation">
               上报位置已过期，请重新确认位置后计算。
             </p>
+          </div>
+          <div class="detail-actions">
+            <button
+              class="secondary full"
+              :disabled="ops.busy"
+              @click="openIncidentCollaboration(inc.incident_id)"
+            >
+              <MessageSquareText :size="16" /> 协同处理此异常
+            </button>
+            <button
+              v-if="canEditRoad(inc)"
+              class="secondary full"
+              @click="beginRoadEdit(inc)"
+            >
+              {{
+                inc.road_report
+                  ? "重新确认位置与拥堵路段"
+                  : "补充位置与拥堵路段"
+              }}
+            </button>
+            <button
+              v-if="canCompareRoad"
+              class="primary full"
+              :disabled="
+                ops.busy ||
+                staleRoadLocation ||
+                !(inc.can_analyze || inc.status === 'MANUAL_REVIEW')
+              "
+              @click="runLifecycle('generateRoadRecovery')"
+            >
+              比较道路恢复方案
+            </button>
+            <button
+              v-else
+              class="primary full"
+              :disabled="ops.busy || !inc.can_analyze"
+              @click="runLifecycle('analyze')"
+            >
+              查看受影响订单
+              <ArrowRight :size="16" /></button
+            ><button
+              v-if="!canCompareRoad"
+              class="secondary full"
+              :disabled="ops.busy || !ops.analysis"
+              @click="runLifecycle('generate')"
+            >
+              生成调整方案 <GitCompareArrows :size="17" /></button
+            ><RouterLink
+              v-if="ops.workspace?.plans.length"
+              to="/plans"
+              class="text-link"
+              >比较 {{ ops.workspace.plans.length }} 个候选
+              <ArrowUpRight :size="16" /></RouterLink
+            ><button
+              v-if="
+                inc.event_type === 'RECEIVING_WINDOW_CHANGE' && inc.order_no
+              "
+              class="secondary full"
+              @click="dialog = 'verify'"
+            >
+              核实收货时间窗</button
+            ><button class="quiet full" @click="dialog = 'handoff'">
+              转人工协调
+            </button>
           </div>
           <FleetDecision
             v-if="inc.event_type === 'ROAD_DELAY'"
@@ -1178,77 +1320,13 @@ onUnmounted(() => {
               >比较并审批方案</RouterLink
             >
           </div>
-          <div class="detail-actions">
-            <button
-              class="secondary full"
-              :disabled="ops.busy"
-              @click="openIncidentCollaboration(inc.incident_id)"
-            >
-              <MessageSquareText :size="16" /> 协同处理此异常
-            </button>
-            <button
-              v-if="canEditRoad(inc)"
-              class="secondary full"
-              @click="beginRoadEdit(inc)"
-            >
-              {{
-                inc.road_report
-                  ? "重新确认位置与拥堵路段"
-                  : "补充位置与拥堵路段"
-              }}
-            </button>
-            <button
-              v-if="canCompareRoad"
-              class="primary full"
-              :disabled="
-                ops.busy ||
-                staleRoadLocation ||
-                !(inc.can_analyze || inc.status === 'MANUAL_REVIEW')
-              "
-              @click="runLifecycle('generateRoadRecovery')"
-            >
-              比较道路恢复方案
-            </button>
-            <button
-              v-else
-              class="primary full"
-              :disabled="ops.busy || !inc.can_analyze"
-              @click="runLifecycle('analyze')"
-            >
-              <MessageSquareText :size="16" /> 执行影响分析
-              <ArrowRight :size="16" /></button
-            ><button
-              v-if="!canCompareRoad"
-              class="secondary full"
-              :disabled="ops.busy || !ops.analysis"
-              @click="runLifecycle('generate')"
-            >
-              生成恢复候选 <GitCompareArrows :size="17" /></button
-            ><RouterLink
-              v-if="ops.workspace?.plans.length"
-              to="/plans"
-              class="text-link"
-              >比较 {{ ops.workspace.plans.length }} 个候选
-              <ArrowUpRight :size="16" /></RouterLink
-            ><button
-              v-if="
-                inc.event_type === 'RECEIVING_WINDOW_CHANGE' && inc.order_no
-              "
-              class="secondary full"
-              @click="dialog = 'verify'"
-            >
-              核实收货时间窗</button
-            ><button class="quiet full" @click="dialog = 'handoff'">
-              转人工协调
-            </button>
-          </div>
         </aside>
         <aside v-else class="panel empty-state">
           <Package :size="32" />
           <h3>选择一个异常</h3>
           <p>事件详情、影响和下一步将在此展示。</p>
         </aside>
-      </div>
+      </section>
     </div>
     <section v-if="comparison" class="impact-panel panel">
       <header class="section-header">
@@ -1296,8 +1374,7 @@ onUnmounted(() => {
               <td>
                 {{
                   variant.metrics?.extra_distance_m != null
-                    ? (variant.metrics.extra_distance_m / 1000).toFixed(1) +
-                      " km"
+                    ? distance(variant.metrics.extra_distance_m)
                     : "—"
                 }}
               </td>
@@ -1364,13 +1441,13 @@ onUnmounted(() => {
               @keydown.enter="selectOrder(o.order_no)"
             >
               <td>
-                <b>{{ o.order_no }}</b
-                ><small>{{ nodeName(o.order_no) }}</small>
+                <b>{{ nodeName(o.order_no) }}</b
+                ><small>{{ o.order_no }}</small>
               </td>
               <td class="mono">{{ time(o.original_eta) }}</td>
               <td class="mono">{{ time(o.updated_eta) }}</td>
               <td class="mono">{{ time(o.latest_arrival) }}</td>
-              <td class="mono">{{ o.delay_minutes }} min</td>
+              <td class="mono">{{ minutes(o.delay_minutes) }}</td>
               <td>
                 <span
                   class="badge"
@@ -1379,8 +1456,8 @@ onUnmounted(() => {
                     o.risk_type === "NONE"
                       ? "无风险"
                       : o.risk_type === "SOFT_WINDOW_LATE"
-                        ? "软时间窗延误"
-                        : "硬约束冲突"
+                        ? "可能错过收货时间"
+                        : "违反配送硬约束"
                   }}</span
                 >
               </td>
@@ -1400,95 +1477,57 @@ onUnmounted(() => {
         >返回异常工作台 <ArrowUpRight :size="17"
       /></RouterLink>
     </div>
-    <div v-if="ops.incidents.length" class="plans-context">
-      <label
-        >当前事件<select
+    <section v-if="ops.incidents.length" class="recovery-event" aria-label="配送异常摘要">
+      <div class="recovery-event-intro">
+        <span class="recovery-event-mark"><TriangleAlert :size="22" aria-hidden="true" /></span>
+        <div v-if="inc" class="incident-focus-copy" :key="inc.incident_id">
+          <h2>{{ label(inc.event_type) }}</h2>
+          <p>{{ inc.description }}</p>
+        </div>
+        <label>切换事件<select
           :value="inc?.incident_id"
-          @change="selectIncident(($event.target as HTMLSelectElement).value)"
+          @change="choosePlanIncident(($event.target as HTMLSelectElement).value)"
         >
           <option
             v-for="i in ops.incidents"
             :key="i.incident_id"
             :value="i.incident_id"
           >
-            {{ i.incident_id }} · {{ label(i.event_type) }} · {{ i.vehicle_id }}
+            {{ incidentName(i) }} · {{ displayVehicle(i.vehicle_id) }}
           </option>
-        </select></label
-      ><span v-if="inc">{{ inc.description }}</span>
-    </div>
-    <template v-if="p"
-      ><details class="plan-comparison-table panel">
-        <summary>比较各候选的履约效果与调整代价</summary>
-        <div class="plan-comparison-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>候选</th>
-                <th>迟到订单</th>
-                <th>总延误</th>
-                <th>调整订单</th>
-                <th>额外里程</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(candidate, index) in ops.workspace?.plans.filter(
-                  (candidate) =>
-                    candidate.plan_group_id === p?.plan_group_id &&
-                    candidate.snapshot_id === p?.snapshot_id,
-                )"
-                :key="candidate.plan_id"
-              >
-                <td>
-                  <button
-                    class="text-link"
-                    @click="ops.selectedPlanId = candidate.plan_id"
-                  >
-                    查看候选 {{ index + 1 }}</button
-                  ><small>{{
-                    ops.expired(candidate) ? "已失效" : label(candidate.status)
-                  }}</small>
-                </td>
-                <td>{{ candidate.metrics.late_order_count }} 单</td>
-                <td>{{ candidate.metrics.total_delay_minutes }} 分钟</td>
-                <td>{{ candidate.metrics.changed_order_count }} 单</td>
-                <td>
-                  {{
-                    candidate.metrics.extra_distance_m === null
-                      ? "未提供"
-                      : (candidate.metrics.extra_distance_m / 1000).toFixed(1) +
-                        " km"
-                  }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
-      ><div class="candidate-tabs">
+        </select></label>
+      </div>
+      <dl v-if="inc" class="recovery-event-facts">
+        <div><dt>涉及车辆</dt><dd>{{ displayVehicle(inc.vehicle_id) }}</dd></div>
+        <div><dt>上报时间</dt><dd :title="inc.reported_at">{{ time(inc.reported_at) }}</dd></div>
+        <div><dt>上报预计延误</dt><dd>{{ minutes(inc.delay_minutes) }}</dd></div>
+        <div><dt>当前处置状态</dt><dd><span :title="label(inc.status)">{{ recoveryEventStatus }}</span></dd></div>
+      </dl>
+    </section>
+    <template v-if="p">
+      <div class="candidate-tabs">
         <button
           v-for="(candidate, index) in ops.workspace?.plans"
           :key="candidate.plan_id"
           :class="{ active: p.plan_id === candidate.plan_id }"
+          :aria-pressed="p.plan_id === candidate.plan_id"
           @click="ops.selectedPlanId = candidate.plan_id"
         >
-          <span class="mono">{{ String(index + 1).padStart(2, "0") }}</span>
+            <span class="mono">{{ index + 1 }}</span>
           {{
             candidate.metrics.road_strategy
               ? roadNames[candidate.metrics.road_strategy]
-              : "恢复候选"
+              : "调整方案"
           }}
           <span class="badge" :class="ops.expired(candidate) ? 'danger' : ''">{{
-            label(candidate.status)
+            ops.expired(candidate) ? "已失效" : label(candidate.status)
           }}</span>
         </button>
       </div>
       <div class="plan-status-bar">
         <span
           ><span class="status-dot" /> {{ label(p.status) }}
-          <span class="mono"
-            >/ {{ p.plan_id }} · V{{ p.plan_version }}</span
-          ></span
+          <span v-if="p.status !== 'ACTIVE'" class="status-preview">方案预览</span></span
         ><span
           v-if="p.status === 'PENDING_APPROVAL'"
           :class="{ dangerText: ops.expired(p) }"
@@ -1496,10 +1535,40 @@ onUnmounted(() => {
           {{
             ops.expired(p)
               ? "已过期，请重新分析"
-              : `候选有效期剩余 ${countdown}s`
+              : `候选有效期剩余 ${countdown} 秒`
           }}</span
         >
       </div>
+      <section class="recovery-metrics" aria-label="方案核心指标">
+        <header><h2>方案核心指标</h2><span>{{ ops.mode === 'demo' ? '演示样例' : '业务服务计算' }}</span></header>
+        <dl>
+          <div v-for="metric in metricRows" :key="metric.title">
+            <dt>{{ metric.title }}</dt><dd :key="String(metric.value)" class="metric-value-pop">{{ metric.value }}<small v-if="metric.unit">{{ metric.unit }}</small></dd>
+            <span v-if="metric.baseline != null" class="metric-baseline">原安排 {{ metric.baseline }}{{ metric.unit }}</span>
+          </div>
+          <div v-if="orderImpactSummary"><dt>异常影响订单</dt><dd>{{ orderImpactSummary.affected }}<small>单</small></dd></div>
+          <div><dt>方案约束</dt><dd :class="p.constraints.passed ? 'metric-ok' : 'metric-alert'"><ShieldCheck v-if="p.constraints.passed" :size="17" /><TriangleAlert v-else :size="17" />{{ p.constraints.passed ? '已通过' : '有冲突' }}</dd></div>
+        </dl>
+      </section>
+      <details v-if="comparablePlans.length > 1" class="plan-comparison-table panel">
+        <summary>比较各候选的履约效果与调整代价</summary>
+        <div class="plan-comparison-scroll">
+          <table class="data-table">
+            <thead><tr><th>候选</th><th>迟到订单</th><th>总延误</th><th>调整订单</th><th>额外里程</th></tr></thead>
+            <tbody>
+              <tr v-for="candidate in comparablePlans" :key="candidate.plan_id" :class="{ selected: candidate.plan_id === p.plan_id }">
+                <td><button class="text-link" @click="ops.selectedPlanId = candidate.plan_id">查看候选 {{ (ops.workspace?.plans.indexOf(candidate) ?? -1) + 1 }}</button>
+                  <small>{{ ops.expired(candidate) ? "已失效" : label(candidate.status) }}</small></td>
+                <td>{{ candidate.metrics.late_order_count }} 单</td>
+                <td>{{ candidate.metrics.total_delay_minutes }} 分钟</td>
+                <td>{{ candidate.metrics.changed_order_count }} 单</td>
+                <td>{{ distance(candidate.metrics.extra_distance_m) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <PlanProgress :plan="p" :invalid="ops.expired(p)" :completed="planDeliveryComplete" />
       <div
         v-if="
           p.status === 'APPROVED_PENDING_ACK' &&
@@ -1534,14 +1603,14 @@ onUnmounted(() => {
         <section class="plan-map-column">
           <div class="plan-spatial-heading">
             <div>
-              <h2>最小扰动恢复</h2>
+              <h2>路线与任务调整</h2>
             </div>
             <div class="route-view-switch">
               <button
                 :class="{ active: planMapMode === 'baseline' }"
                 @click="planMapMode = 'baseline'"
               >
-                {{ p.status === "ACTIVE" ? "当前快照" : "原配送计划" }}</button
+                {{ p.status === "ACTIVE" ? "当前任务" : "原配送计划" }}</button
               ><button
                 :class="{ active: planMapMode === 'candidate' }"
                 @click="planMapMode = 'candidate'"
@@ -1550,15 +1619,8 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
-          <div class="recovery-flow">
-            <span><i>01</i>原计划</span><ArrowRight :size="13" /><span
-              class="risk"
-              ><i>02</i>异常影响</span
-            ><ArrowRight :size="13" /><span
-              :class="{ highlight: planMapMode === 'candidate' }"
-              ><i>03</i>恢复候选</span
-            ><ArrowRight :size="13" /><span><i>04</i>变更与约束</span>
-          </div>
+          <OrderSequence v-if="p.status !== 'ACTIVE'" :before="sequenceBaseline" :after="sequenceCandidate" :changes="p.changes"
+            :name="nodeName" :vehicle="displayVehicle" :selected="selectedOrder" @select="selectOrder" />
           <RoadPlanMap
             v-if="
               p.metrics.road_strategy &&
@@ -1596,7 +1658,7 @@ onUnmounted(() => {
             :title="
               planMapMode === 'baseline'
                 ? p.status === 'ACTIVE'
-                  ? '当前生效快照'
+                  ? '当前执行路线'
                   : '原计划地图'
                 : '恢复方案地图'
             "
@@ -1618,7 +1680,7 @@ onUnmounted(() => {
             </summary>
             <div class="route-sequence-pair">
               <div>
-                <h3>{{ p.status === "ACTIVE" ? "当前快照" : "原配送计划" }}</h3>
+                <h3>{{ p.status === "ACTIVE" ? "当前任务" : "原配送计划" }}</h3>
                 <RouteTimeline
                   :stops="baseStops"
                   :interactive="true"
@@ -1648,17 +1710,6 @@ onUnmounted(() => {
             :vehicle-id="inc?.vehicle_id || mapVehicle"
           />
           <h2>影响与约束</h2>
-          <div class="decision-metrics">
-            <div
-              v-for="[title, value, unit] in metricRows"
-              :key="String(title)"
-            >
-              <span>{{ title }}</span
-              ><b
-                >{{ value }}<small>{{ unit }}</small></b
-              >
-            </div>
-          </div>
           <div
             class="constraint-check"
             :class="{ failed: !p.constraints.passed }"
@@ -1681,9 +1732,9 @@ onUnmounted(() => {
             {{ v }}
           </p>
           <div class="approval-brief">
-            <span>涉及司机</span
-            ><b>{{ p.required_driver_ids.join(" / ") || "无" }}</b>
-            <p>批准后仍需司机接收。仅后端确认 ACTIVE 时，计划才正式生效。</p>
+              <span>涉及司机</span
+            ><b>{{ p.required_driver_ids.length }} 位</b>
+            <p>调度员批准后，相关司机需要确认。业务服务复核通过后开始执行新方案。</p>
           </div>
           <button
             class="primary full"
@@ -1718,11 +1769,7 @@ onUnmounted(() => {
           </div>
           <span>点击任务，与路线节点双向联动</span>
         </header>
-        <p class="eta-boundary">
-          以下 ETA
-          来自异常影响分析。当前候选接口没有逐站预计到达时间，不将异常后 ETA
-          当作恢复后 ETA。
-        </p>
+        <DeliveryWindowChart :impacts="ops.analysis?.order_impacts ?? []" :selected="selectedOrder" :name="nodeName" @select="selectOrder" />
         <div class="data-table-wrap">
           <table class="data-table">
             <thead>
@@ -1750,12 +1797,12 @@ onUnmounted(() => {
                     class="order-select-button"
                     @click.stop="selectOrder(o.order_no)"
                   >
-                    {{ o.order_no }}<small>{{ nodeName(o.order_no) }}</small>
+                    {{ nodeName(o.order_no) }}<small>{{ o.order_no }}</small>
                   </button>
                 </td>
                 <td class="mono">{{ time(o.original_eta) }}</td>
                 <td class="mono">{{ time(o.updated_eta) }}</td>
-                <td class="mono">{{ o.delay_minutes }} min</td>
+                <td class="mono">{{ minutes(o.delay_minutes) }}</td>
                 <td>
                   <span
                     class="badge"
@@ -1804,8 +1851,9 @@ onUnmounted(() => {
           <div>
             <b>{{ nodeName(c.order_no) }}</b
             ><small
-              >{{ label(c.change_type) }} · {{ c.from_vehicle_id }} →
-              {{ c.to_vehicle_id }}</small
+              >{{ label(c.change_type) }}<template v-if="c.from_vehicle_id !== c.to_vehicle_id">
+                · {{ displayVehicle(c.from_vehicle_id) }} → {{ displayVehicle(c.to_vehicle_id) }}
+              </template></small
             >
           </div>
           <div class="sequence-change">
@@ -1818,45 +1866,17 @@ onUnmounted(() => {
         </p>
       </section></template
     >
-    <section v-else class="plans-empty panel">
-      <div
-        v-if="ops.generation?.solution_status === 'NO_FEASIBLE_PLAN_IN_SEARCH'"
-        class="no-solution"
-      >
-        <b>本次搜索范围内没有可行方案</b>
-        <p>这不表示全局无解。请核实约束、补充事实或转人工协调。</p>
-        <pre>{{ ops.generation.infeasible_reasons }}</pre>
-      </div>
-      <div class="empty-graphic"><GitCompareArrows :size="50" /></div>
-      <h2>当前事件尚无恢复方案</h2>
-      <p>当前事件还没有恢复候选。完成影响分析后，生成可比较的方案。</p>
-      <div class="button-row">
-        <button
-          class="secondary"
-          :disabled="ops.busy || !inc?.can_analyze"
-          @click="ops.analyze"
-        >
-          执行影响分析</button
-        ><button
-          class="primary"
-          :disabled="ops.busy || !ops.analysis"
-          @click="ops.generate"
-        >
-          生成恢复候选 <ArrowRight :size="17" />
-        </button>
-      </div>
-      <p v-if="ops.analysis" class="subtle">
-        分析已完成。如生成结果无可行方案，请转人工协调。
-      </p>
-    </section>
+    <RecoveryIntake v-else :incident="inc" :analysis="ops.analysis" :summary="orderImpactSummary" :stops="baseStops"
+      :selected="selectedOrder" :busy="ops.busy" :name="nodeName"
+      :empty-search="ops.generation?.solution_status === 'NO_FEASIBLE_PLAN_IN_SEARCH' && ops.generation.analysis_id === ops.analysis?.analysis_id"
+      @action="runLifecycle" @select="selectOrder" />
   </main>
   <main v-else-if="route.path === '/driver'" class="driver-main">
     <div class="driver-greeting">
       <div class="driver-heading-copy">
         <h1>今日配送</h1>
         <p>
-          {{ currentVehicle?.vehicle_no || ops.user?.vehicle_id
-          }}<span>·</span>本人授权任务与执行
+          {{ displayVehicle(ops.user?.vehicle_id) }}<span>·</span>当前配送任务
         </p>
       </div>
       <nav class="driver-desktop-nav" aria-label="司机工作导航">
@@ -1878,9 +1898,9 @@ onUnmounted(() => {
         ><button @click="beginReport"><Plus :size="15" />上报异常</button>
       </nav>
     </div>
-    <div class="driver-layout">
+    <div class="driver-layout" :class="{ 'has-driver-ack': ops.workspace?.plans.some((plan) => plan.status === 'APPROVED_PENDING_ACK') }">
       <div class="driver-information" id="driver-today">
-        <section class="next-stop-card">
+        <section class="next-stop-card" id="driver-next">
           <div class="next-stop-top">
             <span
               ><span class="status-dot" />
@@ -1891,12 +1911,10 @@ onUnmounted(() => {
                     ? "当前任务已结束"
                     : "当前暂无配送任务"
               }}</span
-            ><span class="mono"
-              >REV {{ currentVehicle?.route_revision ?? "—" }}</span
-            >
+            ><span :title="'路线版本 ' + (currentVehicle?.route_revision ?? '待确认')">当前执行计划</span>
           </div>
           <span class="eyebrow">下一站</span>
-          <h2>{{ nodeName(nextStop?.order_no) }}</h2>
+          <h2 :key="nextStop?.stop_id ?? 'no-stop'" class="driver-next-name">{{ nodeName(nextStop?.order_no) }}</h2>
           <div class="next-stop-meta">
             <div>
               <small>收货截止时间</small
@@ -1936,80 +1954,6 @@ onUnmounted(() => {
           <ShieldCheck :size="16" />
           请在安全停车后查看任务、上报异常或确认方案。
         </div>
-        <section
-          v-if="
-            ops.workspace?.plans.some(
-              (p) => p.status === 'APPROVED_PENDING_ACK',
-            )
-          "
-          class="driver-adjustments panel"
-        >
-          <h2>有新的任务调整</h2>
-          <div
-            v-for="plan in ops.workspace.plans.filter(
-              (p) => p.status === 'APPROVED_PENDING_ACK',
-            )"
-            :key="plan.plan_id"
-          >
-            <span class="badge warning"
-              >{{
-                plan.approval_mode === "AUTOMATIC_RULE"
-                  ? "规则自动审核通过"
-                  : "已获调度批准"
-              }}
-              · 等待您的确认</span
-            >
-            <ApprovalReview :plan="plan" :now="ops.realTime" />
-            <details v-if="plan.metrics.road_strategy">
-              <summary>
-                {{ roadNames[plan.metrics.road_strategy] }} · 查看候选道路
-              </summary>
-              <RoadPlanMap
-                :plan="plan"
-                :vehicle-id="ops.user?.vehicle_id || ''"
-                :area="comparison?.avoid_area"
-              />
-            </details>
-            <div
-              v-for="c in plan.changes.filter(
-                (c) =>
-                  c.from_vehicle_id === ops.user?.vehicle_id ||
-                  c.to_vehicle_id === ops.user?.vehicle_id,
-              )"
-              :key="c.order_no"
-              class="driver-change"
-            >
-              <b>{{ nodeName(c.order_no) }}</b
-              ><span
-                >停靠 {{ c.old_sequence_no }} → {{ c.new_sequence_no }}</span
-              >
-            </div>
-            <p>
-              仅接受本人的任务调整；全部必要回执完成后，由后端确认计划生效。
-            </p>
-            <div class="button-row">
-              <button
-                class="secondary"
-                :disabled="ops.busy || ops.expired(plan)"
-                @click="
-                  ops.selectedPlanId = plan.plan_id;
-                  dialog = 'decline';
-                "
-              >
-                拒绝</button
-              ><button
-                class="primary"
-                :disabled="ops.busy || ops.expired(plan)"
-                @click="
-                  ops.selectedPlanId = plan.plan_id;
-                  dialog = 'accept';
-                "
-              >
-                接受调整 <Check :size="17" />
-              </button>
-            </div>
-          </div>
-        </section>
         <section class="driver-timeline panel">
           <DeliveryProgress :stops="ownStops" />
           <header class="section-header">
@@ -2135,9 +2079,7 @@ onUnmounted(() => {
         <div class="driver-route-summary">
           <div>
             <Route :size="18" /><span
-              >当前有效路线<b class="mono"
-                >REV {{ currentVehicle?.route_revision ?? "—" }}</b
-              ></span
+              >路线状态<b :title="'路线版本 ' + (currentVehicle?.route_revision ?? '待确认')">按当前计划执行</b></span
             >
           </div>
           <div>
@@ -2148,7 +2090,7 @@ onUnmounted(() => {
               ><small>{{
                 currentVehicle?.location_node_id
                   ? time(currentVehicle.location_time) + " · 非实时定位"
-                  : "无GPS坐标，不绘制车辆Marker"
+                  : "暂未收到车辆位置"
               }}</small></span
             >
           </div>
@@ -2161,15 +2103,98 @@ onUnmounted(() => {
               {{ confirmedAdjustments.plan_id }} / V{{
                 confirmedAdjustments.plan_version
               }}
-              · 本人任务按当前配送快照执行
+              · 已同步到当前配送任务
             </p>
           </div>
         </section>
         <div class="map-availability-note">
           <p>
-            武汉模拟点位与虚线不代表真实地址、行驶道路或车辆GPS；地图不可用不影响任务执行。
+            {{ wuhanDemo ? "武汉点线为模拟配送。请按任务列表执行配送。" : "车辆位置以最近一次业务记录为准。" }}
           </p>
         </div>
+      </aside>
+      <aside class="driver-action-column" aria-label="调度消息和异常上报">
+        <section class="driver-support panel">
+          <h2>调度消息</h2>
+          <p>上报配送问题，或与调度员核实当前任务。</p>
+          <button class="secondary full" type="button" @click="ops.assistantOpen = true">
+            <MessageSquareText :size="17" /> 打开事件协同
+          </button>
+        </section>
+        <section
+          v-if="
+            ops.workspace?.plans.some(
+              (p) => p.status === 'APPROVED_PENDING_ACK',
+            )
+          "
+          class="driver-adjustments panel"
+        >
+          <h2>有新的任务调整</h2>
+          <div
+            v-for="plan in ops.workspace.plans.filter(
+              (p) => p.status === 'APPROVED_PENDING_ACK',
+            )"
+            :key="plan.plan_id"
+          >
+            <span class="badge warning"
+              >{{
+                plan.approval_mode === "AUTOMATIC_RULE"
+                  ? "规则自动审核通过"
+                  : "已获调度批准"
+              }}
+              · 等待您的确认</span
+            >
+            <ApprovalReview :plan="plan" :now="ops.realTime" />
+            <details v-if="plan.metrics.road_strategy">
+              <summary>
+                {{ roadNames[plan.metrics.road_strategy] }} · 查看候选道路
+              </summary>
+              <RoadPlanMap
+                :plan="plan"
+                :vehicle-id="ops.user?.vehicle_id || ''"
+                :area="comparison?.avoid_area"
+              />
+            </details>
+            <div
+              v-for="c in plan.changes.filter(
+                (c) =>
+                  c.from_vehicle_id === ops.user?.vehicle_id ||
+                  c.to_vehicle_id === ops.user?.vehicle_id,
+              )"
+              :key="c.order_no"
+              class="driver-change"
+            >
+              <b>{{ nodeName(c.order_no) }}</b
+              ><span
+                >停靠 {{ c.old_sequence_no }} → {{ c.new_sequence_no }}</span
+              >
+            </div>
+            <p>
+              仅接受本人的任务调整；全部必要回执完成后，由后端确认计划生效。
+            </p>
+            <div class="button-row">
+              <button
+                class="secondary"
+                :disabled="ops.busy || ops.expired(plan)"
+                @click="
+                  ops.selectedPlanId = plan.plan_id;
+                  dialog = 'decline';
+                "
+              >
+                拒绝</button
+              ><button
+                class="primary"
+                :disabled="ops.busy || ops.expired(plan)"
+                @click="
+                  ops.selectedPlanId = plan.plan_id;
+                  dialog = 'accept';
+                "
+              >
+                接受调整 <Check :size="17" />
+              </button>
+            </div>
+          </div>
+        </section>
         <section class="driver-feedback panel" id="driver-feedback">
           <header class="section-header">
             <h2>
@@ -2239,6 +2264,7 @@ onUnmounted(() => {
       </button>
     </nav>
   </main>
+  <Transition name="dialog">
   <div
     v-if="showReport || dialog || roadEdit"
     class="modal-backdrop"
@@ -2433,7 +2459,7 @@ onUnmounted(() => {
           <b>{{ p.plan_id }} / V{{ p.plan_version }}</b>
           <p>
             {{ p.metrics.changed_order_count }} 个变更订单 ·
-            {{ p.metrics.total_delay_minutes }} min 预计总延误
+            预计总延误 {{ minutes(p.metrics.total_delay_minutes) }}
           </p>
           <small>涉及司机 {{ p.required_driver_ids.join("、") }}</small>
         </div>
@@ -2484,6 +2510,7 @@ onUnmounted(() => {
       ></template>
     </section>
   </div>
+  </Transition>
 </template>
 
 <style scoped>

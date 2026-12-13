@@ -19,6 +19,7 @@ import { computed, ref } from "vue";
 import { useOps } from "./stores/ops";
 import Assistant from "./components/Assistant.vue";
 import { label } from "./lib/format";
+import { activeTheme, mapThemes, saveTheme } from "./components/maps/mapThemes";
 const ops = useOps(),
   route = useRoute(),
   router = useRouter(),
@@ -31,6 +32,10 @@ const links = [
 const activeLinkIndex = computed(() =>
   links.findIndex(({ to }) => to === route.path),
 );
+const environment = computed(() => {
+  if (ops.mode === "demo") return "演示模式";
+  return ops.context?.clock_mode === "SIMULATION" ? "业务仿真" : "业务连接";
+});
 function logout() {
   ops.assistantOpen = false;
   ops.logout();
@@ -39,7 +44,7 @@ function logout() {
 </script>
 <template>
   <div
-    class="app"
+    class="app operations-app"
     :class="{
       'driver-app': ops.isDriver,
       'overview-app': route.path === '/overview',
@@ -50,7 +55,7 @@ function logout() {
     <header v-if="route.path !== '/login' && ops.user" class="app-header">
       <RouterLink :to="ops.isDriver ? '/driver' : '/overview'" class="brand"
         ><span class="brand-symbol"><i /><i /><i /></span
-        ><span>运筹助手<small>YUNCHOU / MOBILITY</small></span></RouterLink
+        ><strong>运筹助手</strong></RouterLink
       >
       <span v-if="ops.isDriver" class="driver-header-role">司机工作空间</span>
       <nav
@@ -71,11 +76,17 @@ function logout() {
           <span>{{ title }}</span>
         </RouterLink>
       </nav>
-      <div class="header-actions">
+      <div class="header-actions" aria-label="工作空间工具">
         <span class="environment"
           ><span class="status-dot" />
-          {{ ops.mode === "demo" ? "DEMO · 演示数据" : "SIMULATION" }}</span
-        ><button
+          {{ environment }}</span
+        >
+        <label class="theme-picker">
+          <select aria-label="界面主题" :value="activeTheme.id" @change="saveTheme(($event.target as HTMLSelectElement).value)">
+            <option v-for="theme in mapThemes" :key="theme.id" :value="theme.id">{{ theme.name }}</option>
+          </select>
+        </label>
+        <button
           class="icon-button refresh"
           aria-label="刷新业务数据"
           :disabled="ops.busy"
@@ -85,6 +96,7 @@ function logout() {
         ><button
           class="icon-button"
           aria-label="打开智能助手"
+          :aria-expanded="ops.assistantOpen"
           title="事件协同"
           @click="ops.assistantOpen = !ops.assistantOpen"
         >
@@ -106,8 +118,8 @@ function logout() {
         </button>
       </div>
     </header>
-    <div v-if="ops.error" class="feedback error" role="alert">
-      <AlertTriangle :size="18" /><span>{{ ops.error }}</span
+    <div v-if="ops.error && route.path !== '/login'" class="feedback error" role="alert">
+      <AlertTriangle :size="18" /><span :title="ops.errorReference || undefined">{{ ops.error }}</span
       ><button
         class="icon-button"
         aria-label="关闭错误提示"
@@ -130,19 +142,19 @@ function logout() {
       v-if="ops.user && (ops.pending || ops.pendingJob)"
       class="recovery-banner"
     >
-      <span>存在待核实操作 {{ ops.pendingJob || ops.pending?.key }}</span
+      <span :title="ops.pendingJob || ops.pending?.key">有一项操作需要核实结果</span
       ><button @click="ops.recover" :disabled="ops.busy">
-        恢复查询 <ArrowRight :size="14" /></button
+        查询原操作 <ArrowRight :size="14" /></button
       ><button
         v-if="ops.pending"
         @click="ops.retryPending"
         :disabled="ops.busy"
       >
-        按原键重试
+        重试原操作
       </button>
     </div>
     <details v-if="ops.recoveryResult" class="recovery-result">
-      <summary>原操作查询结果</summary>
+      <summary>原操作查询详情</summary>
       <pre>{{ ops.recoveryResult }}</pre>
     </details>
     <div v-if="ops.pendingJob" class="task-banner" role="status">
@@ -152,8 +164,8 @@ function logout() {
             ? label(ops.job.job_status)
             : "等待任务状态"
         }}
-        · {{ ops.pendingJob }}</span
-      ><small>任务受理不等于业务已完成</small>
+        </span
+      ><small :title="ops.pendingJob">正在等待业务服务返回结果</small>
     </div>
     <RouterView /><Assistant />
     <footer v-if="route.path !== '/login' && !ops.isDriver" class="app-footer">
@@ -163,7 +175,7 @@ function logout() {
         {{
           ops.mode === "demo"
             ? "独立前端演示 · 所有指标为样例"
-            : "业务仿真环境 · 非生产调度"
+            : ops.context?.clock_mode === "SIMULATION" ? "业务仿真环境" : "已连接业务服务"
         }}</span
       >
     </footer>

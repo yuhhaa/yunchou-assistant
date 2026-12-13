@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import { useOps } from "./ops";
 import { getConversations, getConversationMessages } from "../api/extended";
 import type { Schema } from "../api/types";
+import { userError } from "../lib/presentation";
 export const useConversations = defineStore("conversations", () => {
   const ops = useOps(),
     items = ref<Schema["ConversationOutput"][]>([]),
@@ -55,7 +56,7 @@ export const useConversations = defineStore("conversations", () => {
       nextOffset.value = data.next_offset;
     } catch (e) {
       if (!controller.signal.aborted && run === listRun)
-        error.value = e instanceof Error ? e.message : "会话列表加载失败";
+        error.value = `暂未读取到历史会话。${userError(e)}`;
     } finally {
       if (run === listRun) listLoading.value = false;
     }
@@ -95,7 +96,7 @@ export const useConversations = defineStore("conversations", () => {
       ops.restoreChatHistory(meta, turns.value, more);
     } catch (e) {
       if (!controller.signal.aborted && run === messageRun)
-        error.value = e instanceof Error ? e.message : "会话恢复失败";
+        error.value = `暂未打开这条会话。${userError(e)}`;
     } finally {
       if (run === messageRun) loading.value = false;
     }

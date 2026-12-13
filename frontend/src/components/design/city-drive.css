@@ -1,0 +1,154 @@
+.city-drive {
+  --drive-ink: #f1f4fa;
+  --drive-muted: #c5cfdd;
+  --drive-line: #d5e1f137;
+  --drive-blue: #9bd5ff;
+  --drive-alert: #ffb28c;
+  --drive-panel: #121b28e8;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #162132;
+  color: var(--drive-ink);
+}
+.city-drive:fullscreen, .city-drive.is-expanded {
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+}
+.city-drive.is-expanded { position: fixed; inset: 0; z-index: 130; }
+.city-drive-viewport, .city-drive-poster, .city-drive-veil { position: absolute; inset: 0; }
+.city-drive-viewport { outline-offset: -3px; }
+.city-drive-viewport.is-orbit { cursor: grab; touch-action: none; }
+.city-drive-viewport.is-dragging { cursor: grabbing; }
+.city-drive-viewport :deep(canvas) { display: block; width: 100%; height: 100%; }
+.city-drive-poster {
+  background: #253549 center 58% / cover no-repeat;
+}
+.city-drive-veil {
+  pointer-events: none;
+  background: linear-gradient(180deg, #09111da8 0%, transparent 28%, transparent 59%, #08101cab 83%, #0b1220f2 100%),
+    linear-gradient(90deg, #0c15256e, transparent 42%, transparent 78%, #0d16272b);
+}
+.bright-backdrop .city-drive-veil {
+  background: linear-gradient(180deg, #0d19244a 0%, transparent 25%, transparent 72%, #09121e92 100%);
+}
+.bright-backdrop .drive-brand { text-shadow: 0 1px 2px #172130, 0 2px 10px #172130, 0 4px 26px #172130f0; }
+.cab-edge {
+  position: absolute; inset: auto 0 0; height: 26%; pointer-events: none;
+  background: linear-gradient(165deg, #1b253144, #0e1521a0);
+  clip-path: polygon(0 15%, 15% 52%, 39% 79%, 62% 80%, 85% 54%, 100% 12%, 100% 100%, 0 100%);
+}
+.drive-brand {
+  position: absolute; top: 68px; left: clamp(14px, 2.3vw, 36px); pointer-events: none;
+  text-shadow: 0 2px 14px #101727;
+}
+.city-drive:fullscreen .drive-brand, .city-drive.is-expanded .drive-brand { top: 30px; }
+.drive-context {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 12px; line-height: 1.5; font-weight: 600; color: var(--drive-muted);
+}
+.drive-context span { color: var(--drive-ink); }
+.drive-context i { width: 4px; height: 4px; border-radius: 50%; background: var(--brand, #d9bdd8); }
+.drive-brand h2 { margin: 4px 0 0; font-size: clamp(21px, 2vw, 32px); color: var(--drive-ink); letter-spacing: -.036em; line-height: 1.1; }
+.drive-camera-tools { position: absolute; top: 19px; right: clamp(14px, 2.3vw, 36px); display: flex; gap: 7px; }
+.drive-segment { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--drive-line); background: var(--drive-panel); border-radius: 6px; }
+.city-drive button, .city-drive select { color: var(--drive-ink); transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+.city-drive button:focus-visible, .city-drive select:focus-visible, .city-drive input:focus-visible, .city-drive-viewport:focus-visible { outline: 2px solid var(--drive-blue); }
+.drive-segment button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 9px; border: none; background: transparent; border-radius: 3px; font-size: 12px; white-space: nowrap; }
+.drive-segment button[aria-pressed="true"] { color: #f7f9ff; background: #354863; box-shadow: inset 0 -1px var(--drive-blue); }
+.drive-segment button:hover, .drive-icon:hover { background: #344257; }
+.city-drive button:disabled, .city-drive select:disabled { opacity: .48; cursor: default; }
+.drive-icon { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 5px; border: 1px solid var(--drive-line); background: var(--drive-panel); }
+.drive-weather-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: auto; padding-inline: 8px; white-space: nowrap; font-size: 12px; }
+.drive-weather-trigger[aria-expanded=true] { background: #385772; border-color: #b4d9f8ab; }
+.weather-panel-enter-active, .weather-panel-leave-active { transition: opacity .18s ease, translate .18s ease; }
+.weather-panel-enter-from, .weather-panel-leave-to { opacity: 0; translate: 0 -5px; }
+.drive-notice { position: absolute; top: 49%; inset-inline: 16%; padding: 9px 13px; text-align: center; background: #142031ef; border: 1px solid var(--drive-line); color: var(--drive-ink); border-radius: 5px; }
+.drive-focus { position: absolute; right: clamp(14px, 2.3vw, 36px); bottom: 136px; text-align: right; }
+.drive-focus small { display: block; margin-top: 4px; color: var(--drive-muted); font-size: 10px; padding: 2px 5px; background: #131d2bd9; border-radius: 3px; }
+.drive-business { position: absolute; right: clamp(14px, 2.3vw, 36px); top: 72px; width: min(260px, 33%); border: 1px solid var(--drive-line); border-radius: 5px; padding: 9px 11px; background: var(--drive-panel); }
+.drive-business small { font-size: 11px; color: var(--drive-muted); }
+.drive-business strong { display: block; margin-top: 2px; }
+.drive-business dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 7px 0 0; }
+.drive-business dt { font-size: 10px; color: var(--drive-muted); }
+.drive-business dd { margin: 0; font-size: 12px; }
+.drive-detail {
+  position: absolute; bottom: 112px; left: clamp(14px, 2.3vw, 36px); max-width: min(36%,420px);
+  padding: 11px 15px 10px 13px; border-left: 2px solid var(--drive-blue);
+  background: #101a28d9; border-radius: 0 5px 5px 0;
+}
+.drive-detail--alert { border-color: var(--drive-alert); }
+.drive-stage-label { display: flex; align-items: center; gap: 6px; color: var(--drive-blue); font-size: 11px; font-weight: 700; }
+.drive-detail--alert .drive-stage-label { color: var(--drive-alert); }
+.drive-detail strong { display: block; margin-block: 3px 4px; font-size: clamp(17px, 1.7vw, 26px); line-height: 1.25; color: var(--drive-ink); letter-spacing: -.025em; }
+.drive-detail p { margin: 0; line-height: 1.5; font-size: 12px; color: var(--drive-muted); }
+.drive-routes { display: flex; gap: 6px; margin-top: 9px; }
+.drive-routes button { display: flex; align-items: center; gap: 6px; padding: 3px 6px; font-size: 11px; background: transparent; border: 1px solid var(--drive-line); border-radius: 3px; }
+.drive-routes button::before { content: ""; width: 14px; border-top: 2px dashed var(--drive-alert); }
+.drive-routes .route-detour::before { border-top: 2px solid var(--drive-blue); }
+.drive-routes button[aria-pressed="true"] { background: #354863; }
+.drive-console {
+  position: absolute; inset: auto clamp(14px, 2.3vw, 36px) 12px;
+  padding: 5px 9px 3px; background: #111b28ec; border: 1px solid var(--drive-line); border-radius: 6px; color: var(--drive-ink);
+}
+.drive-playback { display: flex; gap: 9px; align-items: center; min-width: 0; }
+.drive-playback .drive-icon { width: 31px; height: 31px; background: transparent; }
+.drive-playback .drive-icon:hover { background: #354863; }
+.drive-playback .drive-play { background: #a5c9ec; border-color: transparent; color: #182638; }
+.drive-playback .drive-play:hover { background: #d4e5f7; }
+.drive-time { font: 11px "DM Mono", monospace; white-space: nowrap; color: var(--drive-ink); }
+.drive-time span { color: var(--drive-muted); }
+.drive-playback select { width: 64px; flex: 0 0 64px; min-width: 0; height: 30px; padding: 3px 5px; font-size: 12px; background: #1e2c3e; border: 1px solid var(--drive-line); border-radius: 4px; }
+.drive-playback input { width: auto; flex: 1 1 auto; min-width: 18px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; appearance: none; }
+.drive-playback input::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, var(--drive-blue) 0 var(--elapsed), #718294 var(--elapsed) 100%); }
+.drive-playback input::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; margin-top: -3.5px; border-radius: 50%; background: #d5ebff; }
+.drive-playback input::-moz-range-track { height: 3px; background: #718294; }
+.drive-playback input::-moz-range-progress { height: 3px; background: var(--drive-blue); }
+.drive-playback input::-moz-range-thumb { width: 10px; height: 10px; border: 0; background: #d5ebff; }
+.drive-chapters { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; margin-top: 3px; max-height: 68px; overflow: hidden; transition: max-height .24s ease, opacity .18s ease, margin .18s ease; }
+.drive-chapters button {
+  display: flex; gap: 6px; align-items: center; min-width: 0; padding: 4px 4px 3px; border: 0;
+  border-top: 1px solid var(--drive-line); background: transparent; text-align: start;
+  color: var(--drive-muted); font-size: 12px;
+}
+.drive-chapters button:hover { color: var(--drive-ink); background: #2c3c51; }
+.drive-chapters button[aria-current] { border-color: var(--drive-blue); color: var(--drive-ink); }
+.drive-chapters button > span { font: 10px "DM Mono", monospace; color: var(--drive-blue); }
+.drive-chapters button svg { margin-left: auto; color: var(--drive-blue); }
+.city-drive.controls-idle:not(:focus-within) .drive-chapters { max-height: 0; opacity: 0; margin-top: 0; visibility: hidden; }
+.city-drive.controls-idle:not(:focus-within) .drive-detail { bottom: 80px; }
+.city-drive .drive-detail { transition: bottom .23s ease; }
+@media (max-width: 690px) {
+  .drive-brand { top: 60px; }
+  .drive-camera-tools { top: 120px; left: 14px; right: auto; }
+  .city-drive:fullscreen .drive-camera-tools, .city-drive.is-expanded .drive-camera-tools { top: 97px; }
+  .drive-camera-tools .drive-icon { width: 39px; height: 39px; }
+  .drive-weather-trigger span { display: none; }
+  .drive-segment button { gap: 4px; padding-inline: 6px; font-size: 11px; }
+  .drive-focus { left: 14px; right: auto; bottom: 264px; text-align: left; }
+  .drive-focus small { display: none; }
+  .drive-business { top: 166px; right: 14px; width: min(180px, 46%); }
+  .drive-detail { left: 14px; bottom: 132px; max-width: calc(100% - 28px); padding: 7px 9px; }
+  .drive-console { inset: auto 14px 11px; padding: 6px; }
+  .drive-chapters { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0 4px; margin-top: 4px; }
+  .drive-chapters button { min-height: 26px; font-size: 11px; padding-block: 2px; }
+  .drive-chapters button svg { display: none; }
+}
+@media (max-width: 440px) {
+  .drive-camera-tools { right: 14px; justify-content: space-between; gap: 4px; }
+  .drive-camera-tools .drive-segment { flex: 1; flex-wrap: nowrap; }
+  .drive-camera-tools .drive-segment button { flex: 1 1 auto; justify-content: center; padding-inline: 3px; font-size: 10px; }
+  .drive-camera-tools .drive-segment svg { display: none; }
+  .drive-camera-tools .drive-icon { width: 35px; }
+}
+@media (max-height: 470px) and (min-width: 500px) {
+  .city-drive:fullscreen .drive-brand, .city-drive.is-expanded .drive-brand { top: 15px; }
+  .city-drive:fullscreen .drive-camera-tools, .city-drive.is-expanded .drive-camera-tools { inset: 12px 14px auto auto; }
+  .city-drive:fullscreen .drive-detail, .city-drive.is-expanded .drive-detail { bottom: 100px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-drive button, .city-drive select, .drive-chapters, .city-drive .drive-detail, .weather-panel-enter-active, .weather-panel-leave-active { transition: none; }
+}

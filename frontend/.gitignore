@@ -82,3 +82,5 @@ docs/github-upload-review/
 # Local preview helpers and pre-change backups.
 /_backup_before_polish/
 /start-preview.bat
+
+/.local-runtime/

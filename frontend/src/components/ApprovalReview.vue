@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Schema } from "../api/types";
+import { time } from "../lib/format";
 const props = defineProps<{ plan: Schema["PlanOutput"]; now: number }>();
 const review = computed(() => props.plan.approval_review);
 const titles = {
@@ -16,6 +17,16 @@ const actors = {
   RECOMPUTE: "核实并重新计算",
 };
 const waiting = computed(() => props.plan.status === "APPROVED_PENDING_ACK");
+const receiptsComplete = computed(() => !!review.value &&
+  review.value.required_driver_count > 0 &&
+  review.value.accepted_driver_count >= review.value.required_driver_count);
+const handoff = computed(() => {
+  if (props.plan.status === "ACTIVE") return "新方案执行中";
+  if (expired.value) return "确认期限已结束";
+  if (waiting.value) return receiptsComplete.value ? "所有司机已确认，等待业务复核" : "等待相关司机确认";
+  if (props.plan.status === "PENDING_APPROVAL") return "等待调度员确认";
+  return "请核对方案当前状态";
+});
 const deadline = computed(() => review.value?.reservation_expires_at);
 const expired = computed(
   () =>
@@ -34,6 +45,7 @@ const remaining = computed(() =>
     <header>
       <strong>审核与接收进度</strong><span>{{ titles[review.decision] }}</span>
     </header>
+    <p class="approval-stage">{{ handoff }}</p>
     <p
       v-if="!['PENDING_APPROVAL', 'APPROVED_PENDING_ACK'].includes(plan.status)"
       class="review-note"
@@ -60,7 +72,7 @@ const remaining = computed(() =>
       >
       <span v-if="deadline"
         >确认剩余 {{ remaining }} 秒 · 截止
-        {{ new Date(deadline).toLocaleTimeString("zh-CN") }}</span
+        {{ time(deadline) }}</span
       >
       <span v-else>确认期限未返回，请刷新核实。</span>
     </div>
@@ -95,6 +107,7 @@ header {
 header span {
   color: var(--forest);
 }
+.approval-stage { color: var(--info); font-weight: 700; }
 ul {
   margin: 10px 0;
   padding-left: 18px;

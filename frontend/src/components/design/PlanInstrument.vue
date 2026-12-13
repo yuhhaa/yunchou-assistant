@@ -34,13 +34,13 @@ const preserved = computed(
   <section class="plan-instrument" aria-label="候选方案数据对照">
     <header>
       <span class="eyebrow">方案对照</span
-      ><span class="mono">V{{ plan.plan_version }}</span>
+      ><span :title="'方案版本 ' + plan.plan_version">预计结果</span>
     </header>
     <h3>延误与任务调整</h3>
     <div v-if="comparable" class="delay-comparison">
       <div>
         <span>异常后原安排<small>分析逐单延误合计</small></span
-        ><b class="mono">{{ originalDelay }} <small>min</small></b
+        ><b class="mono">{{ originalDelay }} <small>分钟</small></b
         ><i class="comparison-track"
           ><span :style="{ width: (originalDelay / domain) * 100 + '%' }"
         /></i>
@@ -48,7 +48,7 @@ const preserved = computed(
       <div class="candidate-measure">
         <span>所选恢复候选<small>服务端总延误指标</small></span
         ><b class="mono"
-          >{{ plan.metrics.total_delay_minutes }} <small>min</small></b
+          >{{ plan.metrics.total_delay_minutes }} <small>分钟</small></b
         ><i class="comparison-track"
           ><span
             :style="{

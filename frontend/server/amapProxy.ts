@@ -34,7 +34,11 @@ function json(res: ServerResponse, status: number, body: object) {
   res.end(JSON.stringify(body));
 }
 
-export function createAmapMiddleware(options: { localOnly?: boolean } = {}) {
+export function createAmapMiddleware(options: {
+  localOnly?: boolean;
+  securityJsCode?: string;
+  proxyTarget?: string;
+} = {}) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     if (!req.url?.startsWith(prefix + "/")) return next();
     if (
@@ -44,8 +48,10 @@ export function createAmapMiddleware(options: { localOnly?: boolean } = {}) {
       )
     )
       return json(res, 403, { error: "LOCAL_DEVELOPMENT_ONLY" });
-    const secret = process.env.AMAP_SECURITY_JSCODE?.trim() || "";
-    const external = process.env.AMAP_PROXY_TARGET?.trim() || "";
+    const secret =
+      (options.securityJsCode ?? process.env.AMAP_SECURITY_JSCODE)?.trim() ?? "";
+    const external =
+      (options.proxyTarget ?? process.env.AMAP_PROXY_TARGET)?.trim() ?? "";
     const validSecret = /^[a-f0-9]{32}$/i.test(secret);
     let externalOrigin: URL | undefined;
     try {
@@ -245,13 +251,16 @@ export function createRoadMiddleware(options: { localOnly?: boolean } = {}) {
   };
 }
 
-export function amapDevelopmentProxy(): Plugin {
+export function amapDevelopmentProxy(options: {
+  securityJsCode: string;
+  proxyTarget: string;
+}): Plugin {
   return {
     name: "local-amap-security-proxy",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(createRoadMiddleware());
-      server.middlewares.use(createAmapMiddleware());
+      server.middlewares.use(createAmapMiddleware(options));
     },
   };
 }

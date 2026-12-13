@@ -1,10 +1,10 @@
 # 高德地图正式接入说明
 
-日期：2026-11-04。保留原 Vue 3 / TypeScript / Vite、JWT、角色权限、聊天、JOB、审批与回执。本次地图是展示层，不改变业务状态和算法。
+配置交接更新于 2026-12-05。保留原 Vue 3 / TypeScript / Vite、JWT、角色权限、聊天、JOB、审批与回执。
 
 ## 安装与官方依据
 
-已安装 `@amap/amap-jsapi-loader@1.0.1`（本次查询 npm latest）。通过官方 Loader 异步加载 **JS API 2.0**，2D、`amap://styles/normal` 标准浅色底图，插件仅 `AMap.Scale`，使用 Map、Marker、Polyline、InfoWindow、Pixel；缩放、回到路线由共用工具栏实现。地图页面才动态导入组件；SDK Promise 在同一个浏览器页面内共用。MapLibre 文件保留为备用，正式入口不导入它，构建中不再包含原 1 MB 引擎块。
+项目使用 `@amap/amap-jsapi-loader@1.0.1` 异步加载 **JS API 2.0**，默认使用 `amap://styles/normal` 标准浅色底图，加载 `AMap.Scale` 和 `AMap.MoveAnimation`。缩放和回到路线由共用工具栏实现，SDK Promise 在同一个浏览器页面内共用。
 
 核对的官方资料：
 
@@ -17,31 +17,31 @@ Vue 教程中的浏览器明文安全密钥示例未采用。安全文档要求�
 
 ## 本机配置
 
-根目录 `.env.local`（浏览器公开配置；必须使用新申请的 Web JS API Key）：
+在 `frontend/.env.local` 填写高德控制台的 **Web 端 JS API Key**，并保留固定代理路径。
 
 ```dotenv
-VITE_AMAP_JS_KEY=replace_with_new_web_js_key
+VITE_AMAP_JS_KEY=
 VITE_AMAP_SERVICE_HOST=/_AMapService
 ```
 
-根目录 `.env.amap-server.local`（只在 Node 开发服务中加载）：
+在 `frontend/.env.amap-server.local` 填写同一条 Web Key 对应的 **securityJsCode**。
 
 ```dotenv
-AMAP_SECURITY_JSCODE=replace_with_new_server_only_security_code
+AMAP_SECURITY_JSCODE=
 ```
 
-可复制 `.env.example` 和 `.env.amap-server.example`。两个 `.local` 文件均被 Git 忽略；前者仅含公开 Web Key，后者绝不进入 VITE_ 变量、组件、HTML、客户端响应或浏览器请求参数。Node 只在 `vite serve` 时把私有文件加载为进程环境变量，构建时不读取该私有文件。检测到高德安全密钥被配置为 VITE_ 变量时立即停止。
+队友首次配置可分别复制 `.env.example` 和 `.env.amap-server.example`，已有本地文件时直接补充对应字段。两份 `.local` 文件均在 Git 忽略范围内。Node 仅在启动 Vite 开发服务时加载专用私有文件，构建时跳过它。安全密钥使用服务端变量 `AMAP_SECURITY_JSCODE`，不要加 `VITE_` 前缀。
 
-优先使用团队安全代理时，在服务端配置文件设置 `AMAP_PROXY_TARGET=https://backend.example.com`，只允许 HTTPS 源站，不带用户名、密码、路径或查询；此时由团队服务持有安全密钥，本地服务器只做同源转发。它需要实现下述固定前缀和状态探针。
+本机直接连高德时留空 `AMAP_PROXY_TARGET`。它仅用于可选的团队专用高德安全代理，例如 `https://maps-proxy.example.com`，接受无用户名、密码、路径或查询的 HTTPS 源站。此模式由团队代理持有安全密钥。配送业务后端（含临时隧道）只通过 `API_PROXY_TARGET` 配置，默认 `http://127.0.0.1:8000`。开发服务会拒绝两个目标使用相同的主机地址。
 
 ```powershell
 npm ci
 npm run dev -- --port 5175 --strictPort
 ```
 
-打开 http://127.0.0.1:5175 。**填好或修改私有服务端配置后完全重启开发进程**。若旧 Node 进程已加载空变量，配置热更新不足以覆盖原值。
+在 `frontend` 目录运行这些命令。填好或修改配置后，先用 Ctrl+C 停掉旧进程，再重新运行开发命令。从 `http://127.0.0.1:5175` 进入页面，并在高德控制台核对实际使用的开发域名和生产域名。
 
-到高德控制台为 Web Key 配置当前域名/来源限制；正式域名和开发来源分别核对。不要从历史聊天、日志、文档或 Git 提取旧凭据。本次仅使用当前项目本地新配置，没有修改其值，也未提交它们。
+本工作区已准备空白模板，当前这组凭据的真实鉴权和瓦片验证待填写后进行。
 
 ## 本地安全代理
 
@@ -56,7 +56,9 @@ npm run dev -- --port 5175 --strictPort
 
 ## 生产部署
 
-Vite 的开发中间件不会进入 `dist/`，`vite preview` 也不提供它。必须由后端或 Nginx 正式实现同源 `/_AMapService`，并提供上述无敏感值的 `_status` 探针（就绪时 `configured:true`）。未提供探针时，前端明确提示鉴权未配置，不切换到浏览器明文安全密钥方式。
+仓库已有 `frontend/Dockerfile` 和 `server/production.mjs`。使用该网关时，在构建阶段提供公开的 `VITE_AMAP_JS_KEY`（Docker 已固定 `VITE_AMAP_SERVICE_HOST=/_AMapService`），在运行阶段从私有部署配置注入 `AMAP_SECURITY_JSCODE`。把 `PUBLIC_ORIGIN` 设为浏览器实际访问的 HTTPS 源站，入口代理保留该域名的 Host，业务上游用独立的 `API_UPSTREAM`。部署步骤见 [华为云部署说明](../../deploy/huaweicloud/README.md)。
+
+如果使用纯静态托管，自行提供同源 `/_AMapService` 和 `/_AMapService/_status`（配置就绪时返回 `{"configured":true}`）。`vite preview` 只预览静态构建。缺少探针时，页面会提示地图鉴权未配置。
 
 按官方安全文档部署两个上游映射，私有凭据由服务器配置系统/部署流程注入。Nginx 配置的核心关系如下，**仅为待运维补全并验证的模板**：
 
@@ -111,9 +113,16 @@ location /_AMapService/ { return 404; }
 
 实际 plan_id 与 vehicle_id 同时传给候选 /map/demo，校验 plan_version/route_revision/站点顺序。409清除旧预览并刷新业务对象；只有后端ACTIVE才重新作为当前路线读取。地图不改变算法ETA、迟到与硬约束。没有自动调用 Driving/TruckDriving 或道路刷新，真实道路服务尚未验收。
 
-登录页可显式选择“武汉联调本地样例”，坐标来自交付包，任务与计算是独立本地规则，绝非实时API结果。旧演示入口保留。当前本机业务后端拒绝连接，交付临时域名DNS失败，不静默回退Mock。
+登录页可显式选择“武汉配送演示”，坐标来自交付包，任务与计算是独立本地规则，绝非实时API结果。旧演示入口保留。当前本机业务后端拒绝连接，交付临时域名DNS失败，不静默回退Mock。
 
 ## 验证与截图
+
+填入这组凭据并重新启动 Vite 后，按以下顺序验收。
+
+1. 打开 `http://127.0.0.1:5175/_AMapService/_status`，预期为 `configured: true` 和 `mode: "local-development"`。它只检查配置就绪。
+2. 在登录页选择「武汉配送演示」，分别以司机和调度员进入。司机地图核对仓库、本车配送点和路线。调度员在「异常工作台」核对武汉车队点线，生成恢复候选后在「恢复方案」切换候选，核对原线和候选线。确认底图道路、地名和高德标识可见，拖动和缩放有效。武汉样例采用 GCJ02 坐标，路线标识为 `SCHEMATIC` 示意路线。
+3. 在浏览器网络面板核实 `webapi.amap.com/maps`、瓦片响应和同源 `/_AMapService/` 请求，并在控制台检查鉴权、来源限制或代理错误。分享结果时只记录状态和错误码。
+4. 完成类型检查和生产构建后，用已填写的 `AMAP_SECURITY_JSCODE` 对整个 `dist/` 执行精确字符串扫描。公开 Web Key 会随前端构建提供给 SDK。
 
 ```powershell
 npm run typecheck
@@ -122,9 +131,29 @@ npm test
 node scripts/verify-amap.mjs
 ```
 
+在 `frontend` 目录使用 PowerShell 扫描构建产物。命令只输出检查结论。
+
+```powershell
+@'
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const secret = process.env.AMAP_SECURITY_JSCODE?.trim();
+if (!secret) throw new Error("请先填写 AMAP_SECURITY_JSCODE");
+const files = readdirSync("dist", { recursive: true, withFileTypes: true });
+const leaked = files.some((file) =>
+  file.isFile() && readFileSync(join(file.parentPath, file.name)).includes(secret)
+);
+console.log(leaked ? "构建产物命中安全密钥" : "构建产物未命中安全密钥");
+if (leaked) process.exitCode = 1;
+'@ | node --env-file=.env.amap-server.local --input-type=module
+```
+
 业务回归阻止外部 SDK 请求，以保证稳定并控制用量；地图加载成功路径使用标明 TEST DOUBLE 的隔离 SDK 替身。`scripts/verify-amap.mjs` 则完全不拦截 SDK 或网络，用真实浏览器检查 1600、1440、1280、768、390px 的司机、调度、方案页面，截图到 `screenshots/wuhan-20261104/`，网络与交互摘要到 `runtime-verification.json`。该文件不记录查询参数或凭据。两类验证不能互相替代。
 
-首次真实探测已观察到 SDK `/maps`、道路/建筑/POI protobuf 瓦片、图标请求返回 200；截图可见高德浅色底图、道路街区、地名与官方版权。最终五档检查和完整回归结果在本次验证结束后追加。
+2026-11-06 的历史探测曾观察到 SDK `/maps`、道路/建筑/POI protobuf 瓦片和图标请求返回 200。本次配置以当前凭据和域名的浏览器结果单独验收。
+
+2026-12-05 的本机检查通过了 TypeScript、生产构建、Vite 代理冒烟和 7 项生产网关测试。带测试值的构建产物包含公开 Web Key，扫描 679 个文件未命中测试安全密钥。两套地图浏览器用例合计 17 项通过，1280px 调度页面的订单按钮被流程区域遮挡，关闭项目高德代理后仍可独立复现。真实 SDK、瓦片、鉴权和生产域名待填写凭据后联调。
 
 ## 服务用量与权限
 

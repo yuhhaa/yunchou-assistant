@@ -79,8 +79,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="fleet-decision" aria-label="AI 车队规划">
-    <h3><Route :size="16" aria-hidden="true" /> AI 车队规划</h3>
+  <section class="fleet-decision" aria-label="配送路线调整">
+    <h3><Route :size="16" aria-hidden="true" /> 配送路线调整</h3>
     <p v-if="ops.mode === 'demo'" class="fleet-decision-message">
       本地样例 · 里程与时间为模拟估算
     </p>
@@ -90,7 +90,7 @@ onUnmounted(() => {
       :disabled="ops.busy || processing"
       @click="generate"
     >
-      {{ decision ? "重新计算车队路线" : "交给 AI 规划" }}
+      {{ decision ? "重新计算车队路线" : "计算车队路线" }}
     </button>
     <div v-if="readError" class="fleet-decision-message" role="status">
       <p>{{ readError }}</p>

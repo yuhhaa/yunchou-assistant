@@ -95,8 +95,8 @@ const steps = computed(() => {
       name: "计划生效",
       done: !!active.value,
       detail: active.value
-        ? `${active.value.plan_id} · ACTIVE；计划生效不等于配送完成。`
-        : "仅后端返回ACTIVE，才显示生效。",
+        ? `${active.value.plan_id} · 新方案已进入执行阶段，配送进度以司机反馈为准。`
+        : "业务服务复核通过后，才开始执行新方案。",
     },
   ];
   const current = data.findIndex((s) => !s.done);

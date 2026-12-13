@@ -1,0 +1,12 @@
+{
+  "tested_at": "2026-12-11T16:06:19.911494+00:00",
+  "audio_source": "local Windows speech synthesis, not microphone",
+  "http_status": 200,
+  "code": "OK",
+  "data": {
+    "text": "前方拥堵，预计晚20min。",
+    "provider": "HUAWEI_SIS",
+    "requires_confirmation": true
+  },
+  "request_id": "85bf1e24181f409b8ac96d92f686dd2c"
+}

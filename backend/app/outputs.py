@@ -347,6 +347,12 @@ class IncidentTimelineOutput(StrictModel):
     events: list[TimelineEvent]
 
 
+class SpeechTranscriptionOutput(StrictModel):
+    text: str
+    provider: Literal["HUAWEI_SIS"]
+    requires_confirmation: Literal[True]
+
+
 class GenerationOutput(StrictModel):
     solution_status: Literal["FEASIBLE", "NO_FEASIBLE_PLAN_IN_SEARCH"]
     search_scope: SearchScope

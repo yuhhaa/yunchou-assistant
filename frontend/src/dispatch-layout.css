@@ -315,7 +315,7 @@ html .app .app-header .pill-nav {
   position: relative;
   isolation: isolate;
   min-height: 100svh;
-  background: #f8f5ee;
+  background: var(--surface-raised);
 }
 
 .login-city-background {
@@ -422,21 +422,21 @@ html .app .app-header .pill-nav {
   gap: clamp(18px, 2.2vw, 30px);
   min-height: 0;
   background: transparent;
-  color: #14161b;
+  color: var(--text);
 }
 
 .login-page .login-wordmark {
   position: static;
   pointer-events: auto;
-  color: #14161b;
+  color: var(--text);
 }
 
 .login-visual .login-wordmark .brand-symbol {
-  background: #f6b51e;
+  background: var(--brand);
 }
 
 .login-visual .login-wordmark .brand-symbol i {
-  background: #14161b;
+  background: var(--text);
 }
 
 .login-visual .login-story {
@@ -451,7 +451,7 @@ html .app .app-header .pill-nav {
 
 .login-visual .login-story h1 {
   margin: 8px 0 15px;
-  color: #14161b;
+  color: var(--text);
   background: none;
   font-size: clamp(46px, 6vw, 90px);
   font-weight: 800;
@@ -505,7 +505,7 @@ html .app .app-header .pill-nav {
   min-height: 0;
   margin: 0;
   overflow: hidden;
-  border: 1px solid #e0dacf;
+  border: 1px solid var(--border);
   border-radius: 19px;
   box-shadow: 0 17px 34px -21px #3d302548;
   pointer-events: auto;
@@ -561,7 +561,7 @@ html[data-map-theme] .login-page .login-form-side {
   min-height: 48px;
   padding: 6px 7px 6px 15px;
   border-radius: 999px;
-  background: #14161b;
+  background: var(--text);
   color: #fff;
   font-weight: 700;
   transition: color 300ms ease;
@@ -571,13 +571,13 @@ html[data-map-theme] .login-page .login-form-side {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: #f6b51e;
+  background: var(--brand);
   clip-path: circle(0 at calc(100% - 24px) 50%);
   transition: clip-path 500ms cubic-bezier(.22, 1, .36, 1);
 }
 
 .login-cta:enabled:is(:hover, :focus-visible) {
-  color: #14161b;
+  color: var(--text);
 }
 
 .login-cta:enabled:is(:hover, :focus-visible) .login-cta-fill {
@@ -619,8 +619,8 @@ html[data-map-theme] .login-page .login-form-side {
   height: 34px;
   place-items: center;
   border-radius: 50%;
-  background: #f6b51e;
-  color: #14161b;
+  background: var(--brand);
+  color: var(--text);
   transition: background-color 400ms ease;
 }
 

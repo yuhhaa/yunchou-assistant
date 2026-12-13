@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import {
   ArrowUp,
   ArrowUpRight,
-  History,
   MapPin,
   MessageSquarePlus,
   X,
@@ -16,10 +15,14 @@ import { canUpdateRoadReport } from "../services/maps/congestion";
 import { useConversations } from "../stores/conversations";
 import { useOps } from "../stores/ops";
 
+import VoiceInput from "./VoiceInput.vue";
+const voiceBusy = ref(false);
+function voiceConfirmed(text: string) { message.value = [message.value.trim(), text].filter(Boolean).join("\n").slice(0, 4000); }
 const ops = useOps();
 const router = useRouter();
 const history = useConversations();
 const historyOpen = ref(false);
+const historyQuery = ref("");
 const message = ref("");
 const input = ref<HTMLTextAreaElement>();
 const feed = ref<HTMLElement>();
@@ -33,6 +36,12 @@ function findIncident(id: string | null | undefined) {
     : ops.incidents.find((incident) => incident.incident_id === id);
 }
 const relatedIncident = computed(() => findIncident(incidentId.value));
+const relatedVehicleName = computed(() => {
+  const id = relatedIncident.value?.vehicle_id;
+  return ops.fleet.find((vehicle) => vehicle.vehicle_id === id)?.vehicle_no ||
+    ops.context?.vehicles.find((vehicle) => vehicle.vehicle_id === id)?.vehicle_no ||
+    "关联配送车辆";
+});
 const selectedOrder = computed(() =>
   ops.context?.orders.find((order) => order.order_no === ops.chatOrderNo),
 );
@@ -58,6 +67,7 @@ const canSend = computed(
   () =>
     contextReady.value &&
     !locked.value &&
+    !voiceBusy.value &&
     !ops.chatHasPending &&
     !ops.chatHistoryIncomplete &&
     !historyOpen.value &&
@@ -109,10 +119,22 @@ const historyMatches = computed(
     history.selected.conversation_id === ops.conversationId,
 );
 const historyDate = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
   month: "2-digit",
   day: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
+});
+function historyTitle(item: Schema["ConversationOutput"]) {
+  const named = ops.context?.orders.find((order) => order.order_no === item.selected_order_no)?.facts?.name;
+  if (item.selected_order_no) return typeof named === "string" && named ? named + " · " + item.selected_order_no : item.selected_order_no;
+  return item.incident_id ? label(findIncident(item.incident_id)?.event_type) : "未关联任务";
+}
+const visibleHistory = computed(() => {
+  const query = historyQuery.value.trim().toLocaleLowerCase();
+  return query
+    ? history.items.filter((item) => [historyTitle(item), item.incident_id ?? ""].some((value) => value.toLocaleLowerCase().includes(query)))
+    : history.items;
 });
 
 let returnFocus: HTMLElement | null = null;
@@ -135,7 +157,10 @@ watch(
   },
 );
 watch(historyOpen, (open) => {
-  if (open) void history.loadList();
+  if (open) {
+    historyQuery.value = "";
+    void history.loadList();
+  }
 });
 watch(
   () => [ops.messages.length, ops.chatJob?.job_status, ops.chatResult],
@@ -174,10 +199,11 @@ function startConversation() {
   void focusInput();
 }
 async function restoreConversation(item: Schema["ConversationOutput"]) {
+  const draftText = ops.conversationId === item.conversation_id ? message.value : "";
   await history.restore(item);
   if (history.error || ops.conversationId !== item.conversation_id) return;
   historyOpen.value = false;
-  message.value = "";
+  message.value = draftText;
   await scrollToLatest();
   await focusInput();
 }
@@ -245,15 +271,6 @@ async function continueWorkflow() {
       </button>
       <button
         class="icon-button"
-        aria-label="历史会话"
-        title="历史会话"
-        :aria-expanded="historyOpen"
-        @click="historyOpen = !historyOpen"
-      >
-        <History :size="17" />
-      </button>
-      <button
-        class="icon-button"
         aria-label="关闭助手"
         title="关闭助手"
         @click="ops.assistantOpen = false"
@@ -262,7 +279,11 @@ async function continueWorkflow() {
       </button>
     </header>
 
-    <section class="collaboration-tools" aria-label="事件关联和操作">
+    <div class="collaboration-view-tabs" role="group" aria-label="会话视图">
+      <button type="button" :aria-pressed="!historyOpen" @click="historyOpen = false">当前会话</button>
+      <button type="button" :aria-pressed="historyOpen" :aria-expanded="historyOpen" @click="historyOpen = !historyOpen">历史会话</button>
+    </div>
+    <section v-if="!historyOpen" class="collaboration-tools" aria-label="事件关联和操作">
       <div class="chat-context-controls">
         <label>
           关联订单
@@ -283,10 +304,7 @@ async function continueWorkflow() {
               :key="order.order_no"
               :value="order.order_no"
             >
-              {{ order.order_no
-              }}<template v-if="order.facts.name">
-                · {{ order.facts.name }}</template
-              >
+              {{ typeof order.facts.name === "string" && order.facts.name ? order.facts.name + " · " + order.order_no : order.order_no }}
             </option>
           </select>
         </label>
@@ -303,9 +321,9 @@ async function continueWorkflow() {
       <div class="chat-context">
         <span v-if="relatedIncident">
           已关联 · {{ label(relatedIncident.event_type) }} ·
-          {{ relatedIncident.vehicle_id }}
+          {{ relatedVehicleName }}
         </span>
-        <span v-else-if="incidentId">已关联异常 {{ incidentId }}</span>
+        <span v-else-if="incidentId" :title="incidentId">已关联配送异常</span>
         <span v-else-if="!contextReady">请选择关联订单或异常</span>
         <span v-else>{{
           ops.conversationId ? "继续当前会话" : "新异常描述"
@@ -333,6 +351,10 @@ async function continueWorkflow() {
         class="conversation-history"
         aria-label="历史会话列表"
       >
+        <label v-if="history.items.length" class="history-filter">
+          <span>筛选已加载会话</span>
+          <input v-model="historyQuery" type="search" placeholder="搜索任务名称或订单编号" />
+        </label>
         <p v-if="history.error" class="assistant-error" role="alert">
           {{ history.error }}
         </p>
@@ -340,19 +362,16 @@ async function continueWorkflow() {
           {{ history.loading ? "正在打开会话…" : "正在读取历史…" }}
         </p>
         <p v-else-if="!history.items.length">当前没有已保存会话。</p>
+        <p v-else-if="!visibleHistory.length">没有匹配的会话，可更换关键词。</p>
         <button
-          v-for="item in history.items"
+          v-for="item in visibleHistory"
           :key="item.conversation_id"
           class="history-item"
+          :aria-current="item.conversation_id === ops.conversationId ? 'true' : undefined"
           :disabled="history.loading || (ops.busy && !ops.polling)"
           @click="restoreConversation(item)"
         >
-          <b>{{
-            item.selected_order_no ||
-            (item.incident_id
-              ? label(findIncident(item.incident_id)?.event_type) + "异常"
-              : "未关联任务")
-          }}</b>
+          <b>{{ historyTitle(item) }}</b>
           <time>{{ historyDate.format(new Date(item.created_at)) }}</time>
         </button>
         <button
@@ -387,7 +406,7 @@ async function continueWorkflow() {
         >
           请先加载活动轮次，再发送消息。
         </p>
-        <p v-if="ops.error" class="assistant-error" role="alert">
+        <p v-if="ops.error" class="assistant-error" role="alert" :title="ops.errorReference || undefined">
           {{ ops.error }}
         </p>
         <div
@@ -432,7 +451,7 @@ async function continueWorkflow() {
           <span class="status-dot" />
           {{
             ops.chatJob.job_type === "PLAN_GENERATION"
-              ? "生成恢复候选"
+              ? "生成调整方案"
               : ops.chatJob.job_type === "IMPACT_ANALYSIS"
                 ? "配送影响分析"
                 : "异常协同"
@@ -502,6 +521,7 @@ async function continueWorkflow() {
     </div>
 
     <form v-if="!historyOpen" class="chat-compose" @submit.prevent="send">
+      <VoiceInput :disabled="locked || ops.chatHasPending || ops.chatHistoryIncomplete" :demo="ops.mode === 'demo'" @busy="voiceBusy = $event" @confirmed="voiceConfirmed" />
       <textarea
         ref="input"
         v-model="message"

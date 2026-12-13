@@ -40,13 +40,13 @@ test("从地图设置模拟仓库和配送点，确认候选后在总览保留�
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "调度员演示" }).click();
   const map = page.locator(".overview-live-map [data-test-double]");
-  await expect(map).toBeVisible();
   await page
     .getByRole("button", { name: "自定义模拟配送", exact: true })
     .click();
+  await expect(map).toBeVisible();
   const panel = page.getByRole("region", { name: "自定义模拟配送" });
   const pick = (point: [number, number]) =>
     map.evaluate(
@@ -81,8 +81,9 @@ test("从地图设置模拟仓库和配送点，确认候选后在总览保留�
   await expect(active).toContainText("仓库 1");
   await expect(active).toContainText("配送点 2");
   await page.reload();
-  await page.getByRole("button", { name: "武汉联调本地样例" }).click();
+  await page.getByRole("button", { name: "武汉配送演示" }).click();
   await page.getByRole("button", { name: "调度员演示" }).click();
+  await page.getByRole("button", { name: "高德业务地图", exact: true }).click();
   await expect(active).toContainText("配送点 2");
   await expect(
     map.getByRole("button", { name: "模拟仓库 仓库 1", exact: true }),

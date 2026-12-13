@@ -20,6 +20,9 @@ import "./elegant-polish.css";
 import "./readability.css";
 import "./map-theme-ui.css";
 import "./dispatch-layout.css";
+import "./on-the-move.css";
+import "./recovery-layout.css";
+import "./operations-design.css";
 import { applyAppTheme, savedTheme } from "./components/maps/mapThemes";
 applyAppTheme(savedTheme().id);
 // Lazy: Workspace now covers overview/incidents/plans/driver and keeps growing

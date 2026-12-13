@@ -578,7 +578,7 @@ small { font-size: 12px; }
 /* ---- City overview: near full-screen live map ---- */
 .overview-main .city-stage {
   height: calc(100vh - 96px) !important; min-height: 560px !important; max-height: none !important;
-  background: #eef1ec; color: var(--ink);
+  background: var(--surface-raised); color: var(--ink);
 }
 .overview-live-map { position: absolute; inset: 0; z-index: 0; }
 .overview-live-map .map-view,
@@ -603,7 +603,7 @@ small { font-size: 12px; }
 .overview-main .stage-intro p, .overview-main .stage-topline, .overview-main .city-bottom {
   color: var(--ink-2); text-shadow: 0 1px 10px #ffffffe6;
 }
-.overview-main .city-bottom { border-top-color: #17372f1f; }
+.overview-main .city-bottom { border-top-color: #1725351f; }
 .overview-main .fleet-glass { backdrop-filter: blur(16px) saturate(1.3); }
 .overview-main .amap-toolbar { bottom: 80px; }
 .amap-truck {
@@ -647,15 +647,15 @@ small { font-size: 12px; }
 
 /* ---- theme-aware overview text ---- */
 /* Fleet panel is always a dark glass card: keep its text light on any map. */
-.overview-main .fleet-glass, .overview-main .fleet-glass * { color: #eef3ea; }
+.overview-main .fleet-glass, .overview-main .fleet-glass * { color: var(--hero-muted); }
 .overview-main .fleet-glass .lemon-text { color: var(--lemon) !important; }
-.overview-main .fleet-glass small, .overview-main .fleet-glass .fleet-major span { color: #c9d6cc; }
+.overview-main .fleet-glass small, .overview-main .fleet-glass .fleet-major span { color: var(--hero-muted); }
 /* Floating text without a card: clean, no blurry halo. */
 .overview-main .stage-intro h1, .overview-main .stage-intro p,
 .overview-main .stage-topline, .overview-main .city-bottom { text-shadow: none; }
 .overview-main .stage-intro, .overview-main .stage-topline > span, .overview-main .city-bottom > span {
   padding: 6px 12px; border-radius: 12px; width: fit-content;
-  background: #fafbf6d9; backdrop-filter: blur(10px); border: 1px solid #17372f14;
+  background: var(--surface); backdrop-filter: blur(10px); border: 1px solid var(--border);
 }
 .overview-main .stage-intro { padding: 14px 18px; }
 .overview-main .stage-intro h1 { color: var(--forest); }
@@ -665,7 +665,7 @@ small { font-size: 12px; }
   background: #0d1f2ccc; border-color: #ffffff1f;
 }
 .overview-main .city-stage:has(.amap-neo:not(.is-light)) .stage-intro h1 { color: #f3f6f0; }
-.overview-main .city-stage:has(.amap-neo:not(.is-light)) :is(.stage-intro p, .stage-topline, .city-bottom) { color: #c9d6cc; }
+.overview-main .city-stage:has(.amap-neo:not(.is-light)) :is(.stage-intro p, .stage-topline, .city-bottom) { color: var(--hero-muted); }
 
 /* ---- Fleet board: whole-fleet read-only summary, no solver involvement ---- */
 .fleet-board { margin-block: 14px; padding: 18px 20px; }

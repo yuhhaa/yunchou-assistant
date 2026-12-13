@@ -1,6 +1,6 @@
 import { test, expect } from "./test";
 import type { Page } from "@playwright/test";
-import { mockRequest, resetFixtures } from "../src/mock/transport";
+import { configureDemoScenario, mockRequest, resetFixtures } from "../src/mock/transport";
 import { chatBusinessLabel, continuationLabel, continuationMessage } from "../src/lib/chat-state";
 import type { Schema } from "../src/api/types";
 import { mkdirSync } from "node:fs";
@@ -22,6 +22,7 @@ async function setup(
   scenario: Scenario = "normal",
   role: "DRIVER" | "DISPATCHER" = "DRIVER",
 ) {
+  configureDemoScenario("legacy", role);
   const posts: Record<string, any>[] = [];
   const polls: string[] = [];
   let turn = 0;
@@ -367,7 +368,7 @@ test("关闭助手取消未完成轮询，并保留任务引用用于恢复", as
   await page.waitForTimeout(5500);
   expect(state.polls).toHaveLength(before);
   await expect(
-    page.getByRole("button", { name: "恢复查询", exact: true }),
+    page.getByRole("button", { name: "查询原操作", exact: true }),
   ).toBeVisible();
 });
 test("离开调度页面取消轮询，不自动发继续", async ({ page }) => {
@@ -421,7 +422,8 @@ test("无可行候选显示计算原因，不冒充恢复成功", async ({ page 
 test("会话 RESOURCE_BUSY 不换键自动重发", async ({ page }) => {
   const state = await setup(page, "busy");
   await send(page, "堵车了");
-  await expect(page.locator(".assistant-error")).toContainText("RESOURCE_BUSY");
+  await expect(page.locator(".assistant-error")).toContainText("这次会话仍有任务在处理");
+  await expect(page.locator(".assistant-error")).toHaveAttribute("title", /RESOURCE_BUSY/);
   expect(state.posts).toHaveLength(1);
   await expect(page.locator(".chat-message.assistant")).toHaveCount(0);
 });
@@ -447,11 +449,11 @@ test("聊天受理响应晚于页面切换时只保留引用，不启动旧页�
   await send(page, "堵车了");
   await expect.poll(() => state.posts.length).toBe(1);
   await page.getByRole("link", { name: "异常工作台", exact: true }).click();
-  await expect(page.locator(".recovery-banner")).toContainText("CHAT_1");
+  await expect(page.locator(".recovery-banner [title]")).toHaveAttribute("title", "CHAT_1");
   await page.waitForTimeout(2400);
   expect(state.polls).toHaveLength(0);
   await expect(
-    page.getByRole("button", { name: "恢复查询", exact: true }),
+    page.getByRole("button", { name: "查询原操作", exact: true }),
   ).toBeVisible();
 });
 test("业务状态文案区分待确认、生效与完成", () => {

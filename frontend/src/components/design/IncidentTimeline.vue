@@ -4,6 +4,7 @@ import { History, RefreshCw, X } from "lucide-vue-next";
 import type { Schema } from "../../api/types";
 import { getIncidentTimeline } from "../../api/extended";
 import { useOps } from "../../stores/ops";
+import { userError } from "../../lib/presentation";
 // Historical replay for one incident, independent of what is currently loaded
 // in the workspace. Fetches the durable /timeline projection so a resolved or
 // superseded incident can still be reviewed step by step with real timestamps.
@@ -21,7 +22,7 @@ async function load() {
     events.value = result.events;
   } catch (e) {
     events.value = undefined;
-    error.value = e instanceof Error ? e.message : "复盘数据暂不可用";
+    error.value = `暂未读取到处置记录。${userError(e)}`;
   } finally {
     loading.value = false;
   }

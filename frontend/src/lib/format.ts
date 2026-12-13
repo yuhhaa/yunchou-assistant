@@ -2,7 +2,7 @@ export const labels: Record<string, string> = {
   ROAD_DELAY: "道路延误",
   RECEIVING_WINDOW_CHANGE: "收货时间变更",
   VEHICLE_BREAKDOWN: "车辆故障",
-  READY_FOR_ANALYSIS: "待影响分析",
+  READY_FOR_ANALYSIS: "待查看影响",
   NEEDS_VERIFICATION: "待核实",
   ANALYZING: "正在分析影响",
   AWAITING_APPROVAL: "待调度审批",
@@ -12,7 +12,7 @@ export const labels: Record<string, string> = {
   NEEDS_INFO: "待补充信息",
   WAITING_APPROVAL: "待调度审批",
   PENDING_APPROVAL: "待审批",
-  APPROVED_PENDING_ACK: "已批准 · 待司机接收",
+  APPROVED_PENDING_ACK: "已批准 · 等待司机确认",
   ACTIVE: "已生效",
   STALE: "已失效",
   REJECTED: "已拒绝",
@@ -34,8 +34,13 @@ export const labels: Record<string, string> = {
   SUCCEEDED: "任务已完成",
   FAILED: "任务失败",
   UNKNOWN: "待核实",
-  ANALYZE_IMPACT: "执行影响分析",
-  GENERATE_PLANS: "生成恢复候选",
+  ANALYZE_IMPACT: "查看受影响订单",
+  GENERATE_PLANS: "生成调整方案",
+  MAP_ROUTING: "正在计算道路路线",
+  SCHEMATIC: "模拟路线",
+  REPORTED: "已上报",
+  IN_PROGRESS: "处理中",
+  WAITING_CONFIRMATION: "等待确认",
   ASK_USER: "补充关键信息",
   VERIFY_WINDOW: "核实收货时间窗",
   WAIT_DISPATCHER: "等待调度员",
@@ -49,15 +54,16 @@ export const labels: Record<string, string> = {
   REASSIGN: "车辆改派",
 };
 export const label = (value: string | null | undefined) =>
-  value ? labels[value] || value : "待确认";
-export const time = (value: string | null | undefined) =>
-  value
-    ? new Intl.DateTimeFormat("zh-CN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-        timeZone: "Asia/Shanghai",
-      }).format(new Date(value))
-    : "—";
+  value ? labels[value] || "状态待确认" : "待确认";
+const clock = new Intl.DateTimeFormat("zh-CN", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: "Asia/Shanghai",
+});
+export function time(value: string | null | undefined) {
+  const date = value ? Date.parse(value) : NaN;
+  return Number.isFinite(date) ? clock.format(date) : "—";
+}
 export const number = (value: number | null | undefined) =>
   value == null ? "—" : String(value);

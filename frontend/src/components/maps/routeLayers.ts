@@ -5,32 +5,36 @@ import type {
   AmapPolylineLike,
 } from "../../services/maps/amapSdk";
 import type { DeliveryLayer } from "../../services/maps/mapDataAdapter";
-const palette = ["#3ddcb0", "#6fa8ff", "#f2b562", "#a9d977", "#d79bff"];
-export function routeColor(layer: DeliveryLayer) {
+type RouteTokens = Pick<CSSStyleDeclaration, "getPropertyValue">;
+function routeColor(layer: DeliveryLayer, tokens: RouteTokens) {
   if (layer.simulation) return layer.simulation.color;
-  if (layer.role === "candidate") return "#f5c451";
-  if (layer.role === "original") return "#8fa39b";
-  if (!layer.vehicleId) return palette[0]!;
-  return palette[Math.max(0, Number(layer.vehicleId.slice(-2)) - 1) % 5]!;
+  if (layer.role === "candidate") return tokens.getPropertyValue("--route-candidate").trim();
+  if (layer.role === "original") return tokens.getPropertyValue("--route-original").trim();
+  const slots = ["--route-current", "--route-alt", "--route-third", "--route-fourth", "--route-fifth"];
+  const number = Number(layer.vehicleId?.slice(-2));
+  const index = Number.isFinite(number) ? Math.max(0, number - 1) % slots.length : 0;
+  return tokens.getPropertyValue(slots[index]!).trim();
 }
 export type DrawnRoute = { layer: DeliveryLayer; lines: AmapPolylineLike[] };
 export function drawRouteLayers(
   sdk: AmapSDK,
   map: AmapInstance,
   layers: DeliveryLayer[],
+  tokens: RouteTokens,
   drawn: DrawnRoute[] = [],
 ): AmapOverlay[] {
   const out: AmapOverlay[] = [];
+  const outline = tokens.getPropertyValue("--route-outline").trim();
   for (const layer of layers) {
     if (layer.role === "congestion") {
       out.push(new sdk.Polyline({
         map,
         path: layer.coordinates,
-        strokeColor: "#e0473d",
+        strokeColor: tokens.getPropertyValue("--route-alert").trim(),
         strokeWeight: 7,
         strokeOpacity: 0.94,
         isOutline: true,
-        outlineColor: "#fff1ee",
+        outlineColor: outline,
         borderWeight: 2,
         lineCap: "round",
         showDir: true,
@@ -40,7 +44,7 @@ export function drawRouteLayers(
       }));
       continue;
     }
-    const color = routeColor(layer);
+    const color = routeColor(layer, tokens);
     const original = layer.role === "original";
     const simulation = layer.simulation;
     const priority = simulation ? (simulation.emphasized ? 100 : 95) : original ? 50 : 60;
@@ -53,14 +57,14 @@ export function drawRouteLayers(
         : undefined;
     const lines: AmapPolylineLike[] = [];
     if (!original) {
-      // Soft glow underneath the main stroke.
+      // A neutral casing keeps routes legible on streets and labels.
       lines.push(
         new sdk.Polyline({
           map,
           path: layer.coordinates,
-          strokeColor: color,
-          strokeWeight: 16,
-          strokeOpacity: 0.18,
+          strokeColor: outline,
+          strokeWeight: 9,
+          strokeOpacity: 0.72,
           strokeStyle,
           strokeDasharray,
           lineJoin: "round",
@@ -78,7 +82,7 @@ export function drawRouteLayers(
         strokeWeight: original || simulation?.emphasized === false ? 4 : 6,
         strokeOpacity: original || simulation?.emphasized === false ? 0.6 : 0.95,
         isOutline: !original && simulation?.emphasized !== false,
-        outlineColor: "#0b1a16",
+        outlineColor: outline,
         borderWeight: 1,
         lineJoin: "round",
         lineCap: "round",
